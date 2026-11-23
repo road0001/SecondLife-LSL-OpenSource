@@ -21,7 +21,8 @@ Apps,⚛ 应用,⚛ Apps
 Settings,⚙ 设置,⚙ Settings
 Yes,✅ 是,✅ Yes
 No,❌ 否,❌ No
-Version: %7%\nLocked: %1% %2%\nOwner: %3%\nPublic: %b4%\nGroup: %b5%\nHardcore: %b6%,版本：%7%\n锁定：%1% %2%\n主人：%3%\n公开模式：%b4%\n群组模式：%b5%\n硬核模式：%b6%,
+: ,：,
+Version: %1%\nLocked: %2% %3%\nOwner: %4%\nPublic: %b5%\nGroup: %b6%\nHardcore: %b7%\n%8%,版本：%1%\n锁定：%2% %3%\n主人：%4%\n公开模式：%b5%\n群组模式：%b6%\n硬核模式：%b7%\n%8%,
 You're locked and not allow to operate it!,您已被锁住，不允许操作！,
 "You're locked by %1% and timer is running, not allow to operate it!",您已被 %1% 锁住，且正在倒计时，不允许操作！,
 You're locked by %1% and not allow to operate it!,您已被 %1% 锁住，不允许操作！,
@@ -153,15 +154,19 @@ This is RLV %1% menu.,这是RLV - %1%菜单。,
 [ALL],[全部],
 Your %1% - %2% restrictions is set to %3%.,您的[%1% - %2%]RLV限制已被设为[%3%]。,
 %4%'s %1% - %2% restrictions is set to %3%.,%4% 的[%1% - %2%]RLV限制已被设为[%3%]。,
-ON,🚫 开,🚫 ON
+ON,🔴 开,🔴 ON
 OFF,🟢 关,🟢 OFF
 Vision,👀 视觉,👀 Vision
 LightBlind,轻盲视野,
 HeavyBlind,重盲视野,
+Echo,Echo视觉,
+SihouetFar,远处人物剪影,
+SihouetNear,近处人物剪影,
 Camera,镜头,
 CameraLock,镜头锁定,
 CameraFar,远距镜头,
 CameraNear,近距镜头,
+Mouselook,第一人称,
 Name,名字,
 Near,附近的人,
 TextWorld,世界文字,
@@ -178,6 +183,7 @@ HUD,触摸HUD,
 All,触摸所有,
 Interact,交互,
 Inventory,💼 库存,💼 Inventory
+ShowInventory,显示库存,
 Note,记事卡,
 Script,脚本,
 Texture,纹理,
@@ -195,8 +201,13 @@ MoveTurn,移动&转向,
 Chat,💬 聊天,💬 Chat
 SendChat,发送聊天,
 RecvChat,接收聊天,
+NormalChat,强制低语,
+WhisperChat,禁止低语,
+ShoutChat,禁止大喊,
 SendGesture,发送手势,
 RecvGesture,接收手势,
+SendEmote,发送表情,
+RecvEmote,接收表情,
 StartIM,发起私聊,
 SendIM,发送私聊,
 RecvIM,接收私聊,
@@ -305,14 +316,14 @@ This is apps menu.,这是应用菜单。,
 ,,
 // Settings菜单,,
 This is settings menu.,这是设置菜单。,
-PermaLock,♾ 永久锁定,♾ PermaLock
+PermaLock,♾🔒 永久锁定,♾🔒 PermaLock
 ,,
 // 永久锁定菜单,,
 "%1% is requesting to PERMANENT LOCK your %2%, are you sure to be PERMANENT LOCKED?\nOnce confirmed, you will be permanently locked out and unable to unlock!",%1% 正在请求【永久锁定】您的%2%，您是否确认被【永久锁定】？\n一旦确认，您将被永久锁定并且无法解锁！,
 You are permanent locked by %1%!,您已被 %1% 永久锁定！,
 You permanent locked %1%!,您已永久锁定了 %1% ！,
 %1% refused to accept your permanent lock request!,%1% 拒绝接受您的永久锁定请求！,
-PermaLocked,♾ 永久锁定 ♾,♾ PermaLocked ♾
+PermaLocked,🔒 永久 🔒,🔒 Perma 🔒
 %1% is PERMANENT LOCKED by %2%!,%1% 已被 %2% 永久锁定！,
 ,,
 // App-Arousal菜单,,
@@ -347,6 +358,7 @@ Input your title (Current: %1%):,请输入要显示的浮动文本（当前：%1
 // App-Remote菜单,,
 Remote,📱 遥控,📱 Remote
 This is Command and Remote menu.\n%b1%Local Command\n%b2%Channel Command\n%b3%Remote\nCommand channel: %4%\nAvailable Commands: %5%,这是遥控配置菜单。\n%b1%本地语音指令\n%b2%频道语音指令\n%b3%启用遥控\n命令频道：%4%\n可用命令：%5%,
+Chat Command,聊天命令,
 R:LocalCommand,本地语音指令,
 R:ChannelCommand,频道语音指令,
 R:EnableRemote,启用遥控,

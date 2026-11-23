@@ -4,17 +4,22 @@ initConfig(){
         // Vision
         // Page 1
         //[ALL]
-		"LightBlind","+blind,_light,camdistmax:15,camdistmax:5?y?y,setsphere,setsphere_tween:1?force,setsphere_distmin:10?force,setsphere_distmax:15?force,setsphere_valuemin:0?force,setcam_unlock?y?y","Vision",0,
-		"HeavyBlind","+blind,_heavy,camdistmax:15?y?y,camdistmax:5,setsphere,setsphere_tween:1?force,setsphere_distmin:2.5?force,setsphere_distmax:5?force,setsphere_valuemin:0?force,setcam_unlock","Vision",0,
+		"LightBlind","+blind,_light,_echo,camdistmax:15,camdistmax:5?y?y,setsphere,setsphere_tween:1?force,setsphere_distmin:10?force,setsphere_distmax:15?force,setsphere_valuemin:0?force,setcam_unlock?y?y","Vision",0,
+		"HeavyBlind","+blind,_heavy,_echo,camdistmax:15?y?y,camdistmax:5,setsphere,setsphere_tween:1?force,setsphere_distmin:2.5?force,setsphere_distmax:5?force,setsphere_valuemin:0?force,setcam_unlock","Vision",0,
         
-        "Echo","_light,_heavy,rext_echoview","Vision",0,
+        "Echo","_light,_heavy,_echo,rext_echoview","Vision",0,
+        "SihouetFar","_sihouet,camavdist:15","Vision",0,
+        "SihouetNear","_sihouet,camavdist:10","Vision",0,
+
 		"CameraFar","_camera,camdistmax:15","Vision",0,
 		"CameraNear","_camera,camdistmax:5","Vision",0,
-
 		"CameraLock","setcam_unlock","Vision",0,
+
+        // Page 2
+		"Mouselook","setcam_mode:mouselook?force,setcam_avdistmax:0,showselfhead","Vision",0,
 		"Name","shownames_sec,shownametags","Vision",0,
 		"Near","shownearby","Vision",0,
-        // Page 2
+        
 		"TextWorld","showhovertextworld","Vision",0,
 		"TextHUD","showhovertexthud","Vision",0,
 		"TextAll","showhovertextall","Vision",0,
@@ -38,7 +43,7 @@ initConfig(){
         // Inventory
         // Page 1
         //[ALL]
-        "Inventory","showinv","Inventory",0,
+        "ShowInventory","showinv","Inventory",0,
 		"Note","viewnote","Inventory",0,
 
 		"Script","viewscript","Inventory",0,
@@ -65,13 +70,19 @@ initConfig(){
         // Chat
         // Page 1
         //[ALL]
-        "SendChat","sendchat,chatshout,chatnormal,chatwhisper","Chat",0,
+        "SendChat","sendchat","Chat",0,
 		"RecvChat","recvchat","Chat",0,
 
-		"SendGesture","sendgesture","Chat",0,
-		"RecvGesture","recvemote_sec","Chat",0,
-		"StartIM","startim","Chat",0,
+		"NormalChat","_whisper,chatnormal","Chat",0,
+		"WhisperChat","_whisper,chatwhisper","Chat",0,
+		"ShoutChat","chatshout","Chat",0,
 
+		"SendGesture","sendgesture","Chat",0,
+		"SendEmote","emote?add,rediremote:123456?add","Chat",0,
+		"RecvEmote","recvemote_sec","Chat",0,
+
+        // Page 2
+		"StartIM","startim","Chat",0,
 		"SendIM","sendim_sec","Chat",0,
 		"RecvIM","recvim_sec","Chat",0,
 
@@ -103,6 +114,10 @@ Author: JMRY
 Description: A better RLV management system, use link_message to operate RLV restraints.
 
 ***更新记录***
+- 2.0.27 20261115
+    - 加入更多RLV限制。
+    - 优化Blind和Echo模式的互斥锁逻辑。
+
 - 2.0.26 20260817
     - 加入REZ模式，RLV指令被Relay拒绝后的回调。
     - 修复Relay拒绝后，仍然会反复执行RLV指令的bug。
@@ -537,7 +552,7 @@ list getRLVCmd(string name, integer includesIndex){
     return [];
 }
 
-integer applyRLVCmd(string name, integer bool, integer isChange){
+integer applyRLVCmd(string name, integer bool, integer isChange, key user){
     list curRlvCmd=getRLVCmd(name, TRUE); // [name, rlvs, class, enabled, index]
     if(llGetListLength(curRlvCmd)>0){
         list curRlvList=data2RlvList(llList2String(curRlvCmd, 1));
@@ -556,6 +571,9 @@ integer applyRLVCmd(string name, integer bool, integer isChange){
             string curRlv=llList2String(curRlvSp, 0);
             string curRlvEnable =llList2String(curRlvSp, 1);
             string curRlvDisable=llList2String(curRlvSp, 2);
+            if(user!=NULL_KEY){
+                curRlv=llReplaceSubString(curRlv, "%user%", user, 0);
+            }
             if(curRlvEnable==""){ // rlv生效初始值
                 curRlvEnable="n";
             }
@@ -589,7 +607,7 @@ integer applyRLVCmd(string name, integer bool, integer isChange){
                     for(i=1; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // name, >rlvs<, class, enabled
                         if(includes(llList2String(rlvCmdList, i), llGetSubString(curRlv, 1, -1)) && llList2Integer(rlvCmdList, i+2)==TRUE){
                             if(rejectGroupType==1){ // _模式，将其关闭
-                                applyRLVCmd(llList2String(rlvCmdList, i-1), FALSE, TRUE);
+                                applyRLVCmd(llList2String(rlvCmdList, i-1), FALSE, TRUE, user);
                             }else if(rejectGroupType==2){ //+模式，只改状态不关闭
                                 rlvCmdList=llListReplaceList(rlvCmdList,[FALSE],i+2,i+2);
                             }
@@ -611,14 +629,14 @@ integer applyRLVCmd(string name, integer bool, integer isChange){
     return FALSE;
 }
 
-integer applyAllEnabledRLVCmd(string class, integer bool){
+integer applyAllEnabledRLVCmd(string class, integer bool, key user){
     integer i;
     for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){
         string curRlvCmdName=llList2String(rlvCmdList, i);
         string curRlvCmdClass=llList2String(rlvCmdList, i+2);
         integer curRlvEnabled=llList2Integer(rlvCmdList, i+3);
         if(curRlvEnabled==TRUE && (class=="" || class==curRlvCmdClass)){
-            applyRLVCmd(curRlvCmdName, bool, FALSE); // 应用所有已启用的RLV时，不更改状态
+            applyRLVCmd(curRlvCmdName, bool, FALSE, user); // 应用所有已启用的RLV时，不更改状态
         }
     }
     llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.EXEC|RLV.APPLY.ALL|"+(string)bool, NULL_KEY);
@@ -650,7 +668,7 @@ integer setLock(integer bool, key user){
         executeRLV(lockStr+"=n", TRUE);
         lockUser=user;
         if(lockRLVConnect==TRUE){ // 锁和RLV联动时，锁定即应用之前的限制
-            applyAllEnabledRLVCmd("",TRUE);
+            applyAllEnabledRLVCmd("",TRUE,user);
         }
     }
     isLocked=bool;
@@ -863,7 +881,7 @@ default{
                 if(headerSub=="REG" || headerSub=="REGIST"){
                     result=msgName+"|"+(string)setRLVCmd(msgName, msgSub, msgExt, (integer)msgExt2);
                     if((integer)msgExt2==TRUE){
-                        applyRLVCmd(msgName, (integer)msgExt2, TRUE);
+                        applyRLVCmd(msgName, (integer)msgExt2, TRUE, user);
                     }
                 }
                 /*
@@ -887,13 +905,13 @@ default{
                         if(msgExt==""){ // 更改状态为空时，默认更改
                             msgExt="1";
                         }
-                        result=msgName+"|"+(string)applyRLVCmd(msgName, (integer)msgSub, (integer)msgExt); // applyRLVCmd的回调仅限主动调用时触发，防止数量过多排队。
+                        result=msgName+"|"+(string)applyRLVCmd(msgName, (integer)msgSub, (integer)msgExt, user); // applyRLVCmd的回调仅限主动调用时触发，防止数量过多排队。
                     }
                     else if(headerExt=="ALL"){
                         if(msgSub==""){ // 开关为空时，默认为生效
                             msgSub="1";
                         }
-                        applyAllEnabledRLVCmd(msgName,(integer)msgSub);
+                        applyAllEnabledRLVCmd(msgName,(integer)msgSub,user);
                     }
                 }
                 /*
@@ -903,7 +921,7 @@ default{
                 RLV.REMOVE | RLVName
                 */
                 else if(headerSub=="REM" || headerSub=="REMOVE"){
-                    applyRLVCmd(msgName, FALSE, FALSE); // 移除前，解锁，但无须更改状态
+                    applyRLVCmd(msgName, FALSE, FALSE, user); // 移除前，解锁，但无须更改状态
                     result=msgName+"|"+(string)removeRLVCmd(msgName);
                 }
                 else if(headerSub=="CLEAR"){
@@ -966,7 +984,7 @@ default{
                         }else{
                             llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.LOAD.NOTECARD|"+msgName+"|"+(string)llGetListLength(rlvCmdList), NULL_KEY); // RLV成功读取记事卡后回调
                             if(llGetAttached()){
-                                applyAllEnabledRLVCmd("",TRUE);
+                                applyAllEnabledRLVCmd("",TRUE,user);
                             }
                             result=(string)FALSE;
                         }
@@ -1168,11 +1186,11 @@ default{
                         }
                         for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // 第二次循环，执行全部开关限制
                             if(llList2String(rlvCmdList, i+2) == curRlvSubMenu){
-                                applyResult=applyRLVCmd(llList2String(rlvCmdList, i), !allEnabled, TRUE);
+                                applyResult=applyRLVCmd(llList2String(rlvCmdList, i), !allEnabled, TRUE, user);
                             }
                         }
                     }else{
-                        applyResult=applyRLVCmd(msgSub, -1, TRUE);
+                        applyResult=applyRLVCmd(msgSub, -1, TRUE, user);
                     }
                     string onOff="OFF";
                     if(applyResult>=1){
@@ -1213,7 +1231,7 @@ default{
                     llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.LOAD.NOTECARD|"+curRLVName+"|1", NULL_KEY); // RLV成功读取记事卡后回调
                     readRLVQuery=NULL_KEY;
                     if(llGetAttached()){
-                        applyAllEnabledRLVCmd("",TRUE);
+                        applyAllEnabledRLVCmd("",TRUE,NULL_KEY);
                     }
                     jump end;
                 } else {

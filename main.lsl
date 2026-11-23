@@ -1,4 +1,4 @@
-string VERSION="2.0.7 20261030";
+string VERSION="2.0.9 20261123";
 /*PRE END*/
 initMain(){
     // Main Config
@@ -51,6 +51,13 @@ Author: JMRY
 Description: A main controller for restraint items.
 
 ***更新记录***
+- 2.0.9 20261123
+	- 加入其他脚本自定义状态显示功能。
+	- 优化REZ物体识别VICTIM UUID的逻辑。
+
+- 2.0.8 20261120
+	- 修复永久锁定数据不一致的bug。
+
 - 2.0.7 20261030
 	- 移除本地命令，将其迁移到Remote App。
 	- 优化内存占用。
@@ -451,7 +458,7 @@ integer allowOperate(key user, integer output){
 	}
 	// 再判断授权关系，主人、信任、黑名单、公开、群组
 	if(
-		user!=llGetOwner() && /*非自己触摸*/
+		user!=VICTIM_UUID && /*非自己触摸*/
 		!checkRelationship(user, "owner") && /*非主人*/
 		!checkRelationship(user, "trust") && /*非信任*/
 		!checkRelationship(user, "public") && /*非公开*/
@@ -464,7 +471,7 @@ integer allowOperate(key user, integer output){
 		return FALSE;
 	}
 	else if( // 分层权限：信任
-		user!=llGetOwner() && // 非自己触摸
+		user!=VICTIM_UUID && // 非自己触摸
 		checkRelationship(user, "trust") &&  // 在信任列表
 		!checkRelationship(user, "owner") && // 非主人
 		!checkRelationship(user, "black") &&  // 不在黑名单
@@ -555,13 +562,13 @@ integer setLock(integer lock, key user, integer isShowMenu){
 		lockTime=0;
 		lockedStatus="unlocked";
 	}
-	if(user!=NULL_KEY && user != llGetOwner()){
+	if(user!=NULL_KEY && user != VICTIM_UUID){
 		string usedTime="";
 		if(tempLockTime>0){
 			usedTime=getLanguageVar("Total locked time: %1%%%;"+getTimeDistStr(tempLockTime, llGetUnixTime()));
 		}
 		llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You're %1% by %2%. %3%%%;"+lockedStatus+";"+userInfo(user)+";"+usedTime, VICTIM_UUID);
-		llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You %1% %2%'s %3%. %4%%%;"+lockedStatus+";"+userInfo(llGetOwner())+";"+llGetObjectName()+";"+usedTime, user);
+		llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You %1% %2%'s %3%. %4%%%;"+lockedStatus+";"+userInfo(VICTIM_UUID)+";"+llGetObjectName()+";"+usedTime, user);
 	}
 	if(isShowMenu){
 		showMenu("mainMenu", user); // 防止出现打开双重菜单的bug，无必要不showMenu，尤其在Access逃跑或RLV锁定变更时。
@@ -579,7 +586,7 @@ showMenu(string menuName, key user){
         return;
     }
     if(menuOperateLock==TRUE){
-        if(curMenuUser==NULL_KEY || curMenuUser==user || user==llGetOwner()){
+        if(curMenuUser==NULL_KEY || curMenuUser==user || user==VICTIM_UUID){
             curMenuUser=user;
             timerFlag=1;
             llSetTimerEvent(60);
@@ -604,7 +611,8 @@ showMenu(string menuName, key user){
             lockTimeDist="\n"+getLanguageVar("Time: %1%%%;"+lockTimeDist);
         }
 
-        menuText="Version: %7%\nLocked: %1% %2%\nOwner: %3%\nPublic: %b4%\nGroup: %b5%\nHardcore: %b6%%%;"+
+        menuText="Version: %1%\nLocked: %2% %3%\nOwner: %4%\nPublic: %b5%\nGroup: %b6%\nHardcore: %b7%\n%8%%%;"+
+			(string)VERSION+";"+
             userInfo(lockUser)+";"+
             lockTimeDist+";"+
             userInfo(llList2Key(getRelationship("owner"), 0))+";"+
@@ -612,13 +620,13 @@ showMenu(string menuName, key user){
             (string)public+";"+
             (string)group+";"+
             (string)hardcore+";"+
-			(string)VERSION
+			getMainMenuStatus("")
         ;
 
         if(isAllow!=-1){ // 权限不为-1，即未上锁时的状态
 			// 锁定按钮
             string lockStr="["+(string)isLocked+"]Lock";
-            if(allowPermaLock==TRUE && isPermaLocked==TRUE){
+            if(isLocked==TRUE && allowPermaLock==TRUE && isPermaLocked==TRUE){
                 lockStr="PermaLocked";
             }
             menuFeatureList+=[lockStr];
@@ -651,7 +659,7 @@ showMenu(string menuName, key user){
                 integer sEnabled=llList2Integer(struggleMData, -2);
                 integer sReady=llList2Integer(struggleMData, -1);
                 // 没权限时菜单内容
-                if(sReady==TRUE && user==llGetOwner()){
+                if(sReady==TRUE && user==VICTIM_UUID){
                     menuFeatureList+=[sName];
                 }
             }
@@ -696,9 +704,42 @@ showMenu(string menuName, key user){
         ];
         menuCmd="MENU.CONFIRM";
         
-        user=llGetOwner(); // 必须重写user，让佩戴者弹出菜单，而不是操作者
+        user=VICTIM_UUID; // 必须重写user，让佩戴者弹出菜单，而不是操作者
     }
     llMessageLinked(LINK_SET, MENU_MSG_NUM, menuCmd+"|"+menuName+"|"+menuText+"|"+llDumpList2String(menuFeatureList, ";")+"|"+menuParent, user);
+}
+
+list mainMenuStatusList=[]; // statusKey, statusVal, statusKey, statusVal, ...
+string getMainMenuStatus(string statusKey){
+	if(llGetListLength(mainMenuStatusList)<=0){
+		return "";
+	}
+	integer i;
+	if(statusKey!=""){
+		i=llListFindList(mainMenuStatusList, [statusKey]);
+		if(~i && i%2==0){
+			return llList2String(mainMenuStatusList, i+1);
+		}else{
+			return "";
+		}
+	}else{
+		list mainMenuStatusKeyListOrdered=llListSort(mainMenuStatusList, 2, TRUE); // 先排序，再插入
+		string mainMenuStatus="";
+		for(i=0; i<llGetListLength(mainMenuStatusKeyListOrdered); i+=2){
+			if(llList2String(mainMenuStatusKeyListOrdered, i+1)!=""){
+				mainMenuStatus+=getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i))+getLanguage(": ")+getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i+1))+"\n";
+			}
+		}
+		return mainMenuStatus;
+	}
+}
+setMainMenuStatus(string statusKey, string statusVal){
+	integer i=llListFindList(mainMenuStatusList, [statusKey]);
+	if(~i && i%2==0){
+		mainMenuStatusList=llListReplaceList(mainMenuStatusList, [statusVal], i+1, i+1);
+	}else{
+		mainMenuStatusList+=[statusKey, statusVal];
+	}
 }
 
 applyInitMenuReady(string callback, integer bool){
@@ -886,6 +927,13 @@ default{
 				}
 			}
 			/*
+			添加/修改主菜单状态
+			MAIN.MENU.SET.STATUS | StatusName | StatusValue
+			*/
+			else if(msgHeader=="MAIN.MENU.SET.STATUS"){
+				setMainMenuStatus(msg1, msg2);
+			}
+			/*
 			启用主菜单条目
 			MAIN.MENU.ENABLE | MenuName | 1
 			*/
@@ -947,7 +995,7 @@ default{
 						}
 					}
 					else if(msg2=="PermaLocked"){
-						llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.SAY|%1% is PERMANENT LOCKED by %2%!%%;"+userInfo(llGetOwner())+";"+userInfo(lockUser), NULL_KEY);
+						llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.SAY|%1% is PERMANENT LOCKED by %2%!%%;"+userInfo(VICTIM_UUID)+";"+userInfo(lockUser), NULL_KEY);
 					}
 					else if(msg2=="Apps"){
 						showMenu("appMenu", user);
@@ -962,12 +1010,12 @@ default{
 					}
 				}
 				else if(msg1=="permaLockMenu"){
-					if(user != llGetOwner()){
+					if(user != VICTIM_UUID){
 						return;
 					}
 					if(msg2=="Yes"){
 						isPermaLocked=TRUE;
-						llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You are permanent locked by %1%!%%;"+userInfo(lockUser), llGetOwner());
+						llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You are permanent locked by %1%!%%;"+userInfo(lockUser), VICTIM_UUID);
 						llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You permanent locked %1%!%%;"+userInfo(lockUser), lockUser);
 						llMessageLinked(LINK_SET, MAIN_MSG_NUM, "MAIN.SET.PERMALOCK|"+(string)isPermaLocked, lockUser);
 					}
@@ -1037,6 +1085,7 @@ default{
 				if(msg1=="ACCESS.RESET" && msg2=="1"){ // Access重置（逃跑）时，解锁
 					relationshipList=[];
 					setLock(FALSE, NULL_KEY, FALSE);
+					isPermaLocked=FALSE;
 				}
 			}else if(msgHeader=="ACCESS.LOAD.NOTECARD"){
 				applyInitMenuReady(msgHeader, TRUE);

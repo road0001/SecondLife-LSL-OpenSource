@@ -24,6 +24,9 @@ Author: JMRY
 Description: A remote controller for restraint items.
 
 ***更新记录***
+- 1.1.3 20261123
+    - 加入向主菜单推送状态功能。
+
 - 1.1.2 20261102
     - 优化遥控菜单的指令显示方式。
 
@@ -211,6 +214,20 @@ setRemoteEnabled(integer bool){
 	}
 }
 
+pushRemoteStatus(integer local, integer channel, integer remote){
+    string prefix=llGetSubString(llGetUsername(llGetOwner()), 0, 1);
+    string localCmd=prefix+llList2String(cmdList, 0);
+    if(local==FALSE && channel==FALSE){
+        localCmd="";
+    }else if(local==FALSE && channel==TRUE){
+        localCmd="/"+(string)cmdChannel+" "+localCmd;
+    }else if(local==TRUE && channel==TRUE){
+        localCmd+=", /"+(string)cmdChannel+" "+localCmd;
+    }
+    llMessageLinked(LINK_THIS, MAIN_MSG_NUM, "MAIN.MENU.SET.STATUS|Chat Command|"+localCmd, NULL_KEY);
+
+}
+
 string appName="Remote";
 string menuName="RemoteMenu";
 string menuParent="";
@@ -275,6 +292,7 @@ default{
         initMain();
         setCommandEnabled(localCmdEnabled, channelCmdEnabled);
 		setRemoteEnabled(remoteEnabled);
+        pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 		if(llGetAttached()){
             REZ_MODE=FALSE;
             VICTIM_UUID=llGetOwner();
@@ -298,12 +316,14 @@ default{
 		if(user!=NULL_KEY){
 			setCommandEnabled(localCmdEnabled, channelCmdEnabled);
 			setRemoteEnabled(remoteEnabled);
+            pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 			VICTIM_UUID=llGetOwner();
 		}
 	}
 	on_rez(integer start_param){
         setCommandEnabled(localCmdEnabled, channelCmdEnabled);
 		setRemoteEnabled(remoteEnabled);
+        pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 		integer attached=llGetAttached();
         if(attached){
             REZ_MODE=FALSE;
@@ -431,6 +451,7 @@ default{
         }
         else if(headerMain=="MAIN" && headerSub=="INIT"){
             llMessageLinked(LINK_THIS, MAIN_MSG_NUM, "FEATURE.REG|"+appName, user);
+            pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
         }
         else if(headerMain=="MENU" && headerSub=="ACTIVE"){
             // MENU.ACTIVE | MenuName | MenuButton
@@ -441,16 +462,19 @@ default{
 				if(msg2=="R:LocalCommand"){
 					localCmdEnabled=!localCmdEnabled;
 					setCommandEnabled(localCmdEnabled, channelCmdEnabled);
+                    pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 					showMenu(menuParent,user);
 				}
 				if(msg2=="R:ChannelCommand"){
 					channelCmdEnabled=!channelCmdEnabled;
 					setCommandEnabled(localCmdEnabled, channelCmdEnabled);
+                    pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 					showMenu(menuParent,user);
 				}
 				else if(msg2=="R:EnableRemote"){
 					remoteEnabled=!remoteEnabled;
 					setRemoteEnabled(remoteEnabled);
+                    pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 					showMenu(menuParent,user);
 				}
 			}

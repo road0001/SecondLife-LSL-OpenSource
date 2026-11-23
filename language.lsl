@@ -8,6 +8,10 @@ Author: JMRY
 Description: A better language management system, use link_message to operate languages.
 
 ***更新记录***
+- 1.0.13 20261123
+    - 优化语言文件不存在或读取失败时的提示。
+    - 修复读取语言时，有概率失败的bug。
+
 - 1.0.12 20260807
     - 修复读取记事卡列表错误的bug。
 
@@ -204,7 +208,7 @@ string getLanguageBool(string k){ // 拼接字符串方法之开关，根据传�
 }
 
 integer applyLanguage(){
-    setLanguage("_CUR_LANGUAGE", curLanName);
+    setLanguage("_CUR_LANGUAGE", "LANGUAGE_"+curLanName);
     string switchStr=getLanguage("ButtonSwitch"); // 更改开关样式。格式：关|开
     if(switchStr=="ButtonSwitch"){ // 如果返回的是buttonSwitch（即不存在此字段，则应用默认样式）
         boolStrList=defaultBoolStrList;
@@ -253,6 +257,7 @@ string readLanguageNotecards(string lname, key user){
         // 后续功能交给下方datasever处理
         return lname;
     }else{
+        llRegionSayTo(curLanUser, 0, getLanguageVar("Not found language %1%!%%;"+lname));
         applyLanguage();
         return lname+"_NOT_FOUND";
     }
@@ -431,11 +436,7 @@ default{
                     showLanguageMenu(menuName, user);
                 }else if(menuName=="languageMenu" && menuText!=""){
                     //readLanguageNotecards(menuText); // 由于需要语言的执行回调LANGUAGE.EXEC，因此不允许直接调用
-                    list lanChanList=[
-                        "LANGUAGE.CHANGE",
-                        menuText
-                    ];
-                    llMessageLinked(LINK_SET, LAN_MSG_NUM, list2Msg(lanChanList), user);
+                    llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.CHANGE|"+menuText, user);
                 }
             }
         }

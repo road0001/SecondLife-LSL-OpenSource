@@ -1,4 +1,4 @@
-string  version="1.0.14";
+string  version="1.0.17";
 integer g_scanUserLimit=45;
 list    g_allUserKeys=[];
 list    g_allUserNames=[];
@@ -120,9 +120,9 @@ outputAttachmentsRepeat(key id, integer repeat){
     integer i;
     for(i=0; i<repeat; i++){
         outputAttachments(id);
-        //llSleep(0.25);
+        llSleep(0.1);
     }
-    llSleep(0.25);
+    llSleep(0.1);
     llOwnerSay("========== Attachments found on secondlife:///app/agent/"+(string)id+"/about =========="); // 由于系统限制，只能使用SLURL
     llSleep(1);
     llOwnerSay("========== ATTACHMENTS_END ==========\n\n\n");
@@ -151,8 +151,17 @@ scanAvatar(){
     g_allUserKeys=[];
     g_allUserNames=[];
     for (i = 0; i < (g_numberOfKeys * 2); i += 2) {
-        g_allUserKeys +=[llList2Key(newkeys, i+1)];
-        g_allUserNames+=[llGetSubString(llKey2Name(llList2Key(newkeys, i+1)), 0, 23)];
+        key curUserKey=llList2Key(newkeys, i+1);
+        g_allUserKeys+=[curUserKey];
+
+        string displayName=llGetDisplayName(curUserKey);
+        string userName   =llGetUsername(curUserKey);
+        string formatName=displayName+" ("+userName+")";
+        if(llStringLength(formatName) > 50){
+            formatName=userName;
+        }
+        g_allUserNames+=[formatName];
+        // g_allUserNames+=[llGetSubString(llKey2Name(llList2Key(newkeys, i+1)), 0, 23)];
         //g_allUserNames+=[llGetSubString(llGetUsername(llList2Key(newkeys, i+1)), 0, 23)];
         // g_allUserNames+=[llKey2Name(llList2Key(newkeys, i+1))];
         // llOwnerSay(llGetUsername(llList2Key(newkeys, i+1))
@@ -182,7 +191,7 @@ default{
         if(channel == 1){
             if(llGetOwnerKey(id) == llGetOwner() && msg=="look"){
                 scanAvatar();
-                string menuStr="MENU.REG.OPEN.RESET|aviLookMenu|Version: "+version+"\nChecked "+(string)g_numberOfKeys+" users.|"+llDumpList2String(g_allUserNames,";");
+                string menuStr="MENU.REG.OPEN.RESET|aviLookMenu|Version: "+version+"\nChecked "+(string)g_numberOfKeys+" users.|"+llDumpList2String(g_allUserNames,";")+"||2";
                 llMessageLinked(LINK_SET, 1000, menuStr, llGetOwner());
             }
         }
@@ -192,7 +201,7 @@ default{
     }
     touch_start(integer total_number){
         scanAvatar();
-        string menuStr="MENU.REG.OPEN.RESET|aviLookMenu|Version: "+version+"\nChecked "+(string)g_numberOfKeys+" users.|"+llDumpList2String(g_allUserNames,";");
+        string menuStr="MENU.REG.OPEN.RESET|aviLookMenu|Version: "+version+"\nChecked "+(string)g_numberOfKeys+" users.|"+llDumpList2String(g_allUserNames,";")+"||2";
         llMessageLinked(LINK_SET, 1000, menuStr, llGetOwner());
     }
 

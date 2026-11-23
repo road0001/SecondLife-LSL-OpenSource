@@ -19,6 +19,9 @@ Author: JMRY
 Description: A music player.
 
 ***更新记录***
+- 1.0.2 20261114
+	- 优化预加载逻辑，减少卡顿问题（使用preload脚本）。
+
 - 1.0.1 20260811
 	- 加入歌曲列表功能。
 	- 加入设置功能。
@@ -89,8 +92,12 @@ playMusic(string type){
 
 		string soundMaster=llList2String(musicSoundList, musicSoundIndex);
 		string soundSlave =llList2String(musicSoundList, musicSoundIndex+1);
+		string soundSlave2=llList2String(musicSoundList, musicSoundIndex+2);
+		string soundSlave3=llList2String(musicSoundList, musicSoundIndex+3);
 		float soundMasterLength=llList2Float(soundLengthList, musicSoundIndex);
 		float soundSlaveLength =llList2Float(soundLengthList, musicSoundIndex+1);
+		float soundSlave2Length=llList2Float(soundLengthList, musicSoundIndex+2);
+		float soundSlave3Length=llList2Float(soundLengthList, musicSoundIndex+3);
 
 		if(soundMaster==""){
 			// 索引为空时，则播放下一首歌，根据类型判断
@@ -111,6 +118,12 @@ playMusic(string type){
 			}
 			return;
 		}
+
+		// 预加载当前和后续三个音频，防止卡顿
+		llMessageLinked(LINK_SET, MUSIC_MSG_NUM, "MUSIC.PRELOAD|"+soundMaster+";"+soundSlave+";"+soundSlave2+";"+soundSlave3, NULL_KEY);
+		if(soundMaster!="") llTriggerSound(soundMaster, 0);
+		if(soundSlave !="") llTriggerSound(soundSlave,  0);
+		if(soundSlave2!="") llTriggerSound(soundSlave2, 0);
 
 		llPlaySound(soundMaster, musicVolume);
 		if(allowMusicPlaySlave==TRUE){
@@ -346,6 +359,7 @@ readNotecardEnd(){
 			llTriggerSound(llList2String(musicSoundList, i), 0); // llTriggerSound可叠加，因此可预载每一段声音
 			llSleep(0.1);
 		}
+		llMessageLinked(LINK_SET, MUSIC_MSG_NUM, "MUSIC.PRELOAD|"+llDumpList2String(musicSoundList, ";"), NULL_KEY);
 		llMessageLinked(LINK_SET, TEXT_MSG_NUM, "TEXT.SET|SongName|\\NL▶ "+musicRealName+"|1|TOP", NULL_KEY);
 			if(musicPlayLoop){
 				llMessageLinked(LINK_SET, TEXT_MSG_NUM, "TEXT.SET|SongPlayType|%1% %2%%%;🔁;"+playType+"|1|SongName", NULL_KEY);
