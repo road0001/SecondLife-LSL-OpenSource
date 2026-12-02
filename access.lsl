@@ -26,6 +26,9 @@ Author: JMRY
 Description: A better access permission control system, use link_message to operate permissions.
 
 ***更新记录***
+- 1.1.1 20261125
+    - 加入修改权限时的提示文本。
+
 - 1.1 20261122
     - 加入权限列表与linksetdata同步功能。
     - 优化代码结构和内存占用。
@@ -431,6 +434,17 @@ integer setAccessMode(string type, integer bool){
             return TRUE;
         }
     }
+    else if(type=="clear"){
+        if(hardcore==TRUE){
+            return FALSE;
+        }else{
+            llMessageLinked(LINK_SET, ACCESS_MSG_NUM, "ACCESS.EXEC|ACCESS.RESET|1", NULL_KEY);
+            llSleep(1); // 发出逃跑通知后，等待1秒，给予其他脚本充分处理时间
+            llLinksetDataDeleteFound(accessLinkHeader, ""); // 重置，清空linksetdata数据
+            llResetScript();
+            return TRUE;
+        }
+    }
     else{
         return -1;
     }
@@ -713,6 +727,9 @@ showAccessMenu(string parent, key user){
             hardcoreBu="["+(string)hardcore+"]×Hardcore×"; // 只有root才能修改硬核模式
         }
         buttonList+=["OwnerList", "TrustList", "BlackList", "["+(string)publicMode+"]Public", "["+(string)groupMode+"]Group", hardcoreBu, "["+(string)globalExceptions+"]Exceptions"];
+        if(hardcore==FALSE){
+            buttonList+=["ClearAll"];
+        }
     }
 
     string menuText="This is access menu, you can manage who can access %1%'s %2%.\nPublic mode: %b3%\nGroup mode: %b4%\nHardcore mode: %b5%\nExceptions mode: %b6%%%;"+
@@ -815,6 +832,10 @@ showAccessSubMenu(string menuType, string button, key user){
         }
         else if(button=="Escape"){
             llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.CONFIRM|AccessEscape|Are you sure to escape? This will unlock your %1%, and restore Root to yourself.%%;"+llGetObjectName()+"|Yes;No", user);
+            return;
+        }
+        else if(button=="ClearAll"){
+            llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.CONFIRM|AccessClearAll|Are you sure to clear all access data? This will unlock your %1%, and reset everything of access.%%;"+llGetObjectName()+"|Yes;No", user);
             return;
         }
         else if(button=="AccessList"){
@@ -1240,21 +1261,28 @@ default{
                 if(accessActiveFlag=="SetRoot"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
                     menuActiveFlag=setRootOwner(buUser);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %2%.%%;Root;"+userInfo(buUser), user);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has set you as %2%.%%;"+userInfo(user)+";Root", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddOwner"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
                     menuActiveFlag=addOwner(buUser, TRUE);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";OwnerList", user);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has added you to %2%.%%;"+userInfo(user)+";OwnerList", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddTrust"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
                     menuActiveFlag=addTrust(buUser, TRUE);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";TrustList", user);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has added you to %2%.%%;."+userInfo(user)+";TrustList", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddBlack"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
                     menuActiveFlag=addBlack(buUser, TRUE);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";BlackList", user);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="RemoveOwner"){
@@ -1270,14 +1298,17 @@ default{
                             menuActiveFlag=addOwner(buUser, FALSE);
                         }
                     }
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";OwnerList", user);
                 }
                 else if(accessActiveFlag=="RemoveTrust"){
                     buUser=llList2Key(trustList, ((integer)buIndex)-1);
                     menuActiveFlag=addTrust(buUser, FALSE);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";TrustList", user);
                 }
                 else if(accessActiveFlag=="RemoveBlack"){
                     buUser=llList2Key(blackList, ((integer)buIndex)-1);
                     menuActiveFlag=addBlack(buUser, FALSE);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";BlackList", user);
                 }
                 showAccessMenu(accessParentMenuName, user);
                 if(menuActiveFlag!=-999){
@@ -1285,7 +1316,7 @@ default{
                     if(buUser!=NULL_KEY){
                         buUserName=" "+userInfo(buUser);
                     }
-                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT|%1% %2% success!%%;"+accessActiveFlag+";"+buUserName, user);
+                    // llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT|%1% %2% success!%%;"+accessActiveFlag+";"+buUserName, user);
                     notifyAccess();
                 }
             }
@@ -1295,6 +1326,15 @@ default{
                     if(setAccessMode("escape", 1)){
                         llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT|You have escaped successful.", user);
                     }
+                }else{
+                    showAccessMenu(accessParentMenuName, user);
+                }
+            }
+            else if(msg1=="AccessClearAll"){
+                if(msg2=="Yes"){
+                    // llOwnerSay("You have escaped successful.");
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT|Your access data are all cleared and reset.", user);
+                    setAccessMode("clear", 1);
                 }else{
                     showAccessMenu(accessParentMenuName, user);
                 }

@@ -42,6 +42,9 @@ Description: A punish system for restraint items.
 Require: menu, rlv (optional), language (optional), ProjectArousal (optional)
 
 ***更新记录***
+- 1.0.2 20261202
+	- 修复敏感词填空时，所有文本都会触发的bug。
+
 - 1.0.1 20260501
 	- 加入手动打开菜单功能。
 	- 优化执行流程的逻辑。
@@ -934,13 +937,13 @@ default{
 					}
 				}
 				else if(punishInputType=="P:BannedWords"){
-					punishBannedWords=llParseStringKeepNulls(msg2, [","], [""]);
+					punishBannedWords=llParseString2List(msg2, [","], [""]);
 				}
 				else if(punishInputType=="P:NecessaryWords"){
-					punishNeededWords=llParseStringKeepNulls(msg2, [","], [""]);
+					punishNeededWords=llParseString2List(msg2, [","], [""]);
 				}
 				else if(punishInputType=="P:OthersWords"){
-					punishOthersWords=llParseStringKeepNulls(msg2, [","], [""]);
+					punishOthersWords=llParseString2List(msg2, [","], [""]);
 				}
 				else if(punishInputType=="P:ArousalValue"){
 					punishArousalValue=(float)msg2;

@@ -1,7 +1,9 @@
 initMain(){
+    RLVATT_OBJECT_NAME="Items";
     localCmdEnabled=TRUE;
     channelCmdEnabled=TRUE;
     remoteEnabled=TRUE;
+    rlvAttachEnabled=TRUE;
     cmdChannel=1;
     cmdMain="menu";
     cmdList=[
@@ -15,6 +17,7 @@ initMain(){
 	];
 	REMOTE_CONTROL_CHANNEL=131793;
 	REMOTE_OBJECT_CHANNEL=131794;
+    RLVATT_LISTEN_CHANNEL=131795;
 }
 /*CONFIG END*/
 
@@ -24,6 +27,10 @@ Author: JMRY
 Description: A remote controller for restraint items.
 
 ***更新记录***
+- 1.1.4 20261124
+    - 加入调用显示菜单功能。
+    - 加入RLV佩戴时，自动写入配置功能。
+
 - 1.1.3 20261123
     - 加入向主菜单推送状态功能。
 
@@ -255,6 +262,9 @@ integer cmdDataLength=3;
 
 integer REMOTE_CONTROL_CHANNEL=131793;
 integer REMOTE_OBJECT_CHANNEL=131794;
+integer RLVATT_LISTEN_CHANNEL=131795;
+string RLVATT_OBJECT_NAME="";
+integer rlvAttConfigWrited=FALSE;
 
 // Main Interfaces
 integer MAIN_MSG_NUM=9000;
@@ -279,8 +289,11 @@ integer REMOTE_MSG_NUM=90003;
 integer PUNISH_MSG_NUM=90004;
 integer SOUND_MSG_NUM=90005;
 integer MUSIC_MSG_NUM=90006;
+integer RLVATTACH_MSG_NUM=90007;
 
 integer listenHandle;
+integer listenHandleRlvAttach;
+integer rlvAttachEnabled=TRUE;
 
 integer REZ_MODE=FALSE;
 key VICTIM_UUID=NULL_KEY;
@@ -300,6 +313,11 @@ default{
             REZ_MODE=TRUE;
             VICTIM_UUID=NULL_KEY;
         }
+        if(rlvAttachEnabled==TRUE){
+            listenHandleRlvAttach=llListen(RLVATT_LISTEN_CHANNEL, "", NULL_KEY, "");
+        }else{
+            llListenRemove(listenHandleRlvAttach);
+        }
     }
 	changed(integer change){
         if(change & CHANGED_OWNER){
@@ -318,6 +336,11 @@ default{
 			setRemoteEnabled(remoteEnabled);
             pushRemoteStatus(localCmdEnabled, channelCmdEnabled, remoteEnabled);
 			VICTIM_UUID=llGetOwner();
+            if(rlvAttachEnabled==TRUE){
+                listenHandleRlvAttach=llListen(RLVATT_LISTEN_CHANNEL, "", NULL_KEY, "");
+            }else{
+                llListenRemove(listenHandleRlvAttach);
+            }
 		}
 	}
 	on_rez(integer start_param){
@@ -331,6 +354,11 @@ default{
         }else{
             REZ_MODE=TRUE;
             VICTIM_UUID=NULL_KEY;
+        }
+        if(rlvAttachEnabled==TRUE){
+            listenHandleRlvAttach=llListen(RLVATT_LISTEN_CHANNEL, "", NULL_KEY, "");
+        }else{
+            llListenRemove(listenHandleRlvAttach);
         }
 	}
 	object_rez(key id){
@@ -425,6 +453,32 @@ default{
 				}
 			}
 		}
+        else if(channel==RLVATT_LISTEN_CHANNEL){
+            list rlvAttachDataList=strSplit(message, "|");
+            integer rlvAttachDataLength=3;
+            if(llList2String(rlvAttachDataList, 0) == RLVATT_OBJECT_NAME+".SEND"){
+                // OBJECT_NAME.SEND | CONFIG | TARGET_UUID | INTERFACE_NAME_1 | MSG_NUM_1 | MSG_CONTENT_1 | INTERFACE_NAME_2 | MSG_NUM_2 | MSG_CONTENT_2 | ...
+                if(llList2String(rlvAttachDataList, 1)=="CONFIG"){
+                    if(llList2Key(rlvAttachDataList, 2)==llGetOwner()){
+                        if(rlvAttConfigWrited==FALSE){
+                            integer i;
+                            for(i=rlvAttachDataLength; i<llGetListLength(rlvAttachDataList); i+=rlvAttachDataLength){
+                                integer cmdMsgNum=llList2Integer(rlvAttachDataList, i+1);
+                                string cmdLinkMsg=llList2String(rlvAttachDataList, i+2);
+                                llMessageLinked(LINK_THIS, cmdMsgNum, cmdLinkMsg, user);
+                            }
+                            jump configReply; // 配置写入完成后，跳转到下方回复
+                        }else{
+                            jump configReply;
+                        }
+                        @configReply;
+                        rlvAttConfigWrited=FALSE;
+                        llSay(REMOTE_CONTROL_CHANNEL, RLVATT_OBJECT_NAME+".REPLY|CONFIG|"+(string)llGetOwner()+"|"+llLinksetDataRead("ACCESS_OWNER"));
+                        // OBJECT_NAME.REPLY | CONFIG | SELF_UUID | OWNER_LIST
+                    }
+                }
+            }
+        }
 	}
     link_message(integer sender_num, integer num, string msg, key user){
         if(num!=MAIN_MSG_NUM && num!=MENU_MSG_NUM && num!=RLV_MSG_NUM && num!=ACCESS_MSG_NUM && num!=REMOTE_MSG_NUM){
@@ -445,6 +499,13 @@ default{
 
         if(headerMain=="REMOTE" && headerSub!="EXEC"){
 			string result="";
+            if(headerSub=="MENU"){
+				/*
+				显示菜单
+				PUNISH.MENU | Parent
+				*/
+				showMenu(msg1,user);
+			}
 			if(result!=""){
                 llMessageLinked(LINK_THIS, REMOTE_MSG_NUM, "REMOTE.EXEC|"+msgHeader+"|"+result, user);
             }

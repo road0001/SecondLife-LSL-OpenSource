@@ -60,6 +60,9 @@ Author: JMRY
 Description: A better leash control system, use link_message to operate leashes.
 
 ***更新记录***
+- 1.1.13 20261127
+    - 加入抓住牵绳和放开牵绳的文字提示。
+
 - 1.1.12 20260514
     - 优化菜单用语。
 
@@ -1086,6 +1089,7 @@ default{
                 else if(msgName==leashMenuName && msgSub!=""){
                     if(msgSub=="Grab"){
                         leashToTarget(user, TRUE);
+                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% grabs your leash!%%;"+userInfo(user), llGetOwner());
                         menuActiveFlag=1;
                     }
                     else if(msgSub=="Unleash" || msgSub=="Unfollow"){
@@ -1093,6 +1097,9 @@ default{
                             llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You can't %1% yourself in Strict mode!%%;"+msgSub, user);
                         }else{
                             leashToTarget(NULL_KEY, FALSE);
+                            if(msgSub=="Unleash"){
+                                llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% unleashes you.%%;"+userInfo(user), llGetOwner());
+                            }
                         }
                         menuActiveFlag=2;
                     }

@@ -98,23 +98,26 @@ Shine,✨ 光泽,✨ Shine
 Configs of leash.,牵绳配置。,
 AutoTurn,🔃 自动转向,🔃 AutoTurn
 StrictMode,🔏 严格模式,🔏 StrictMode
+%1% grabs your leash!,%1% 抓住了你的牵绳！,
+%1% unleashes you.,%1% 放开了你的牵绳。,
 You can't %1% yourself in Strict mode!,严格模式下，您不能%1%！,
 ,,
 // Access菜单,,
-Root,👤 根用户,👤 Root
+Root,👤 总主人,👤 RootOwner
 AccessList,🗳 权限列表,🗳 AccessList
 Escape,🏃 逃跑,🏃 Escape
-OwnerList,📘 主人,📘 OwnerList
-TrustList,📙 信任,📙 TrustList
+OwnerList,📘 主人名单,📘 OwnerList
+TrustList,📙 信任名单,📙 TrustList
 BlackList,📓 黑名单,📓 BlackList
 Public,✳ 公开模式,✳ Public
 Group,👪 群组模式,👪 Group
 Hardcore,🛐 硬核模式,🛐 Hardcore
 Exceptions,🛂 例外模式,🛂 Exceptions
+ClearAll,🗑 清空全部,🗑 ClearAll
 "This is access menu, you can manage who can access %1%'s %2%.\nPublic mode: %b3%\nGroup mode: %b4%\nHardcore mode: %b5%\nExceptions mode: %b6%",这是权限菜单，您可以管理谁可以访问 %1% 的 %2% 。\n公开模式：%b3%\n群组模式：%b4%\n硬核模式：%b5%\n例外模式：%b6%,
-"Root owner has the highest permissions.\nCurrent Root: %1%. Click SetRoot to set new Root owner, click Restore to reset Root owner to wearer.",根用户拥有最高权限。\n当前根用户： %1% 。点击[设置根用户]设置新的根用户，点击[恢复]将根用户重置为物品所有者。,
-SetRoot,🔃 设置根用户,🔃 SetRoot
-Restore,🔄 恢复,🔄 Restore
+"Root owner has the highest permissions.\nCurrent Root: %1%. Click SetRoot to set new Root owner, click Restore to reset Root owner to wearer.",总主人拥有最高权限。\n当前总主人： %1% 。点击[设置总主人]设置新的总主人，点击[恢复总主人]将总主人重置为物品所有者。,
+SetRoot,👤 设置总主人,👤 SetRoot
+Restore,🔄 恢复总主人,🔄 Restore
 Click AddOwner to add owner.,点击[添加主人]添加一个新主人。,
 Click RemoveOwner to remove owner.,点击[移除主人]将主人移除。,
 AddOwner,+ 添加主人,+ AddOwner
@@ -125,16 +128,23 @@ RemoveTrust,- 移除信任,- RemoveTrust
 Click AddBlack to add black user.\nClick RemoveBlack to remove black user.,点击[添加黑名单]将玩家加入黑名单。\n点击[移除黑名单]将玩家移出黑名单。,
 AddBlack,+ 添加黑名单,+ AddBlack
 RemoveBlack,- 移除黑名单,- RemoveBlack
+Your %1% is set to %2%.,您的%1%已被设为 %2% 。,
+%1% has set you as %2%.,%1% 已将您设为%2%。,
+You have added %1% to %2%.,您已将 %1% 加入%2%。,
+%1% has added you to %2%.,%1% 已将您加入%2%。,
+You have removed %1% from %2%.,您已将 %1% 从%2%中移除。,
 Your public mode is set to %b1%.,您的公开模式已被设为%b1%。,
 Your group mode is set to %b1%.,您的群组模式已被设为%b1%。,
 Your hardcore mode is set to %b1%.,您的硬核模式已被设为%b1%。,
 Your exceptions mode is set to %b1%.,您的例外模式已被设为%b1%。,
-"Are you sure to escape? This will unlock your %1%, and restore Root to yourself.",您确定要逃离？这将解锁您的%1%，并恢复根用户为您自己。,
-You have escaped successful.,您成功逃跑。,
+"Are you sure to escape? This will unlock your %1%, and restore Root to yourself.",您确定要逃离？这将解锁您的%1%，并恢复总主人为您自己。,
+You have escaped successful.,您已成功逃跑。,
 %1% %2% success!,%1%%2%成功！,
-Root:,👤 根用户：,👤 Root:
-Owners:,📘 主人：,📘 Owners:
-TrustList:,📙 信任：,📙 TrustList:
+"Are you sure to clear all access data? This will unlock your %1%, and reset everything of access.",您确定要清空所有权限数据？这将解锁您的%1%，并重置所有权限。,
+Your access data are all cleared and reset.,您的权限数据已全部清空并重置。,
+Root:,👤 总主人：,👤 Root:
+Owners:,📘 主人名单：,📘 Owners:
+TrustList:,📙 信任名单：,📙 TrustList:
 BlackList:,📓 黑名单：,📓 BlackList:
 Public mode: %b1%,✳ 公开模式：%b1%,✳ Public mode: %b1%
 Group mode: %b1%,👪 群组模式：%b1%,👪 Group mode: %b1%
@@ -142,10 +152,10 @@ Hardcore mode: %b1%,🛐 硬核模式：%b1%,🛐 Hardcore mode: %b1%
 Exceptions mode: %b1%,🛂 例外模式：%b1%,🛂 Exceptions mode: %b1%
 Public mode: %b1%\nGroup mode: %b2%\nHardcore mode: %b3%\nExceptions mode: %b4%,✳ 公开模式：%b1%\n👪 群组模式：%b2%\n🛐 硬核模式：%b3%\n🛂 例外模式：%b4%,✳ Public mode: %b1%\n👪 Group mode: %b2%\n🛐 Hardcore mode: %b3%\n🛂 Exceptions mode: %b4%
 [Empty],[空],
-×Root×,🚫 根用户 🚫,🚫 Root 🚫
+×Root×,🚫 总主人 🚫,🚫 RootOwner 🚫
 ×Escape×,🚫 逃跑 🚫,🚫 Escape 🚫
 ×Hardcore×,🚫 硬核模式 🚫,🚫 Hardcore 🚫
-You don't have permission to set Root!,您没有权限设置根用户！,
+You don't have permission to set Root!,您没有权限设置总主人！,
 You can't escape in Hardcore mode!,在硬核模式下，您无法逃跑！,
 You don't have permission to set Hardcore mode!,您没有权限设置硬核模式！,
 ,,
