@@ -4,6 +4,9 @@ Author: JMRY
 Description: A better menu management system, use link_message to operate menus.
 
 ***更新记录***
+- 1.3.1 20261204
+    - 加入获取菜单就绪状态功能。
+
 - 1.3 20260811
     - 加入选项式菜单功能（菜单描述中显示条目，数字按钮选择）。
     - 优化部分函数逻辑算法。
@@ -726,6 +729,17 @@ default{
                     llRegionSay(outputChannel, outputText);
                 }
                 // outputMessage(menuCmdExt, menuName, menuText, menuButtons);
+            }
+            /*
+            获取Menu就绪状态
+            MENU.GET.READY
+            回调：
+            MENU.READY
+            */
+            else if(menuCmdSub=="GET"){
+                if(menuCmdExt=="READY"){
+                    llMessageLinked(LINK_THIS, MENU_MSG_NUM, "MENU.READY", user);
+                }
             }
             /*
             菜单执行后，会发送执行结果回调，格式：

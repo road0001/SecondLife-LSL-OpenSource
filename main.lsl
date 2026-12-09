@@ -1,4 +1,4 @@
-string VERSION="2.0.9 20261123";
+string VERSION="2.0.10 20261207";
 /*PRE END*/
 initMain(){
     // Main Config
@@ -51,6 +51,9 @@ Author: JMRY
 Description: A main controller for restraint items.
 
 ***更新记录***
+- 2.0.10 20261207
+	- 优化坐下/站立时，计时器的逻辑。
+
 - 2.0.9 20261123
 	- 加入其他脚本自定义状态显示功能。
 	- 优化REZ物体识别VICTIM UUID的逻辑。
@@ -818,8 +821,11 @@ default{
 			VICTIM_UUID=llAvatarOnSitTarget();
             // 重新坐下时，上锁状态恢复
             if(VICTIM_UUID!=NULL_KEY && isLocked==TRUE){
+				llMessageLinked(LINK_SET, TIMER_MSG_NUM, "TIMER.RESTART", VICTIM_UUID); // 坐下时，重置计时器
                 setLock(isLocked, lockUser, FALSE);
-            }
+            }else{
+				llMessageLinked(LINK_SET, TIMER_MSG_NUM, "TIMER.PAUSE", VICTIM_UUID); // 离开时，暂停计时器
+			}
         }
 		llMessageLinked(LINK_SET, MAIN_MSG_NUM, "MAIN.CHANGED|"+(string)change, NULL_KEY);
 	}

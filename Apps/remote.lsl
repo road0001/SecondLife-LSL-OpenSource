@@ -27,6 +27,9 @@ Author: JMRY
 Description: A remote controller for restraint items.
 
 ***更新记录***
+- 1.1.5 20261204
+    - 优化RLV佩戴时，自动写入配置的逻辑。
+
 - 1.1.4 20261124
     - 加入调用显示菜单功能。
     - 加入RLV佩戴时，自动写入配置功能。
@@ -454,13 +457,16 @@ default{
 			}
 		}
         else if(channel==RLVATT_LISTEN_CHANNEL){
-            list rlvAttachDataList=strSplit(message, "|");
+            list rlvAttachDataList=strSplit(message, "||");
             integer rlvAttachDataLength=3;
-            if(llList2String(rlvAttachDataList, 0) == RLVATT_OBJECT_NAME+".SEND"){
-                // OBJECT_NAME.SEND | CONFIG | TARGET_UUID | INTERFACE_NAME_1 | MSG_NUM_1 | MSG_CONTENT_1 | INTERFACE_NAME_2 | MSG_NUM_2 | MSG_CONTENT_2 | ...
-                if(llList2String(rlvAttachDataList, 1)=="CONFIG"){
-                    if(llList2Key(rlvAttachDataList, 2)==llGetOwner()){
-                        if(rlvAttConfigWrited==FALSE){
+            string attHeader=llList2String(rlvAttachDataList, 0);
+            string attType=llList2String(rlvAttachDataList, 1);
+            key attUser=llList2Key(rlvAttachDataList, 2);
+            if(attHeader == RLVATT_OBJECT_NAME+".SEND" || attHeader == RLVATT_OBJECT_NAME+".SEND.FORCE"){
+                // OBJECT_NAME.SEND || CONFIG || TARGET_UUID || INTERFACE_NAME_1 || MSG_NUM_1 || MSG_CONTENT_1_HEADER | MSG || INTERFACE_NAME_2 || MSG_NUM_2 || MSG_CONTENT_2_HEADER | MSG || ...
+                if(attType=="CONFIG"){
+                    if(attUser==llGetOwner()){
+                        if(rlvAttConfigWrited==FALSE || attHeader == RLVATT_OBJECT_NAME+".SEND.FORCE"){
                             integer i;
                             for(i=rlvAttachDataLength; i<llGetListLength(rlvAttachDataList); i+=rlvAttachDataLength){
                                 integer cmdMsgNum=llList2Integer(rlvAttachDataList, i+1);
@@ -468,13 +474,11 @@ default{
                                 llMessageLinked(LINK_THIS, cmdMsgNum, cmdLinkMsg, user);
                             }
                             jump configReply; // 配置写入完成后，跳转到下方回复
-                        }else{
-                            jump configReply;
                         }
                         @configReply;
-                        rlvAttConfigWrited=FALSE;
-                        llSay(REMOTE_CONTROL_CHANNEL, RLVATT_OBJECT_NAME+".REPLY|CONFIG|"+(string)llGetOwner()+"|"+llLinksetDataRead("ACCESS_OWNER"));
-                        // OBJECT_NAME.REPLY | CONFIG | SELF_UUID | OWNER_LIST
+                        rlvAttConfigWrited=TRUE;
+                        llSay(RLVATT_LISTEN_CHANNEL, RLVATT_OBJECT_NAME+".REPLY||CONFIG||"+(string)llGetOwner()+"||"+llLinksetDataRead("ACCESS_OWNER"));
+                        // OBJECT_NAME.REPLY || CONFIG || SELF_UUID || OWNER_LIST
                     }
                 }
             }

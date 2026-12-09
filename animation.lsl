@@ -1,6 +1,13 @@
 initConfig(){
     standalone=FALSE;
+    autoReload=TRUE;
+    allowStopAnim=TRUE;
+    allowRezAdjust=TRUE;
+    allowDefaultSitAnim=FALSE;
+    allowMultiAnims=FALSE;
+
     animConfigList=[]; // name, animName;interval;floatHeight;Adjust;MultiPlayer;MultiPlayerSelfAnim;Ext5..., class, auto
+    multiAnimsPlaying=[];
     integer count = llGetInventoryNumber(INVENTORY_ANIMATION);
     integer i;
     for (i=0; i<count; i++){
@@ -10,11 +17,10 @@ initConfig(){
             auto=TRUE;
         }
         animConfigList+=[animName, animName+";10;0;<0.0,0.0,0.0>;0", "Animation", auto];
+        if(allowMultiAnims==TRUE){
+            multiAnimsPlaying+=[animName, auto];
+        }
     }
-    autoReload=TRUE;
-    allowStopAnim=TRUE;
-    allowRezAdjust=TRUE;
-    allowDefaultSitAnim=FALSE;
 }
 /*CONFIG END*/
 /*
@@ -23,6 +29,9 @@ Author: JMRY
 Description: A better animation control system, use link_message to operate animations.
 
 ***更新记录***
+- 1.3.4 20261207
+    - 加入多个动画同时播放功能。
+
 - 1.3.3 20260806
     - 优化REZ模式下播放动画的逻辑，禁止默认坐下动画时，先停止默认的坐下动画再播放新动画。
 
@@ -285,6 +294,13 @@ integer stopAnimation(integer bool){
         curPlayingAnimName="";
         curPlayingAnimParams="";
         curPlayingAnimFileName="";
+        integer i;
+        for(i=1; i<llGetListLength(multiAnimsPlaying); i+=2){
+            integer curMulPlaying=llList2Integer(multiAnimsPlaying, i);
+            if(curMulPlaying==TRUE){
+                multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [FALSE], i, i);
+            }
+        }
     }
     return playAnimationFlag;
 }
@@ -495,7 +511,12 @@ showAnimSubMenu(string parent, string class, key user){
         string curName=llList2String(animConfigList, i);
         string curClass=llList2String(animConfigList, i+2);
         if(curClass==class && llGetSubString(curClass, 0, 0)!="." && llGetSubString(curName, 0, 0)!="."){
-            animCmdList+=["["+(string)(curName == curPlayingAnimName)+"]"+curName];
+            if(allowMultiAnims==TRUE){
+                integer curAnimPlayingMulti=llList2Integer(multiAnimsPlaying, llListFindList(multiAnimsPlaying, [curName])+1);
+                animCmdList+=["["+(string)curAnimPlayingMulti+"]"+curName];
+            }else{
+                animCmdList+=["["+(string)(curName == curPlayingAnimName)+"]"+curName];
+            }
         }
     }
     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animSubMenuName+"|"+animSubDesc+"|"+list2Data(animCmdList)+"|"+parent, user);
@@ -543,6 +564,9 @@ integer allowAutoAdjustHeight=TRUE;
 integer allowStopAnim=TRUE;
 integer allowRezAdjust=TRUE;
 integer allowDefaultSitAnim=FALSE;
+integer allowMultiAnims=FALSE;
+integer changedLinks=FALSE;
+list multiAnimsPlaying=[];
 string curAnimClass="";
 
 list sensorUserList;
@@ -583,6 +607,7 @@ default{
         }
         if(change & CHANGED_LINK){
             llSleep(0.01);
+            changedLinks=TRUE;
             animPlayer=llAvatarOnSitTarget();
             if(animPlayer!=NULL_KEY){
                 playAnimation(curPlayingAnimFileName, FALSE);
@@ -619,7 +644,7 @@ default{
     run_time_permissions(integer perm) {
         if(perm & PERMISSION_TRIGGER_ANIMATION){
             key curPermUser=llGetPermissionsKey();
-            if(REZ_MODE==TRUE && allowDefaultSitAnim==FALSE){
+            if(REZ_MODE==TRUE && allowDefaultSitAnim==FALSE && changedLinks==TRUE){
                 list allAnimList=llGetAnimationList(llGetOwner());
                 integer i;
                 for(i=0; i<llGetListLength(allAnimList); i++){
@@ -627,9 +652,10 @@ default{
                 }
                 llSleep(0.1);
                 llStartAnimation("stand");
+                changedLinks=FALSE;
             }
             if(playAnimationFlag>=TRUE){
-                if(playAnimationFlag>TRUE && lastPlayingAnimFileName!=""){
+                if(playAnimationFlag>TRUE && lastPlayingAnimFileName!="" && allowMultiAnims==FALSE){
                     if(!playAnimMultiPlayer){
                         // 单人动画的情况，只需要停止自己的动画
                         llStopAnimation(lastPlayingAnimFileName);
@@ -647,8 +673,20 @@ default{
                 }
 
                 if(!playAnimMultiPlayer){
-                    // 单人动画时，只需要播放并更新last
-                    llStartAnimation(curPlayingAnimFileName);
+                    if(allowMultiAnims==TRUE){
+                        integer curPlayingMultiIndex=llListFindList(multiAnimsPlaying, [curPlayingAnimFileName]);
+                        if(~curPlayingMultiIndex){
+                            integer curPlayingMultiBool=llList2Integer(multiAnimsPlaying, curPlayingMultiIndex+1);
+                            if(curPlayingMultiBool){
+                                llStartAnimation(curPlayingAnimFileName);
+                            }else{
+                                llStopAnimation(curPlayingAnimFileName);
+                            }
+                        }
+                    }else{
+                        // 单人动画时，只需要播放并更新last
+                        llStartAnimation(curPlayingAnimFileName);
+                    }
                     lastPlayingAnimFileName=curPlayingAnimFileName;
                 }else{
                     // 多人动画时，根据授权的id分情况调用动画逻辑
@@ -664,8 +702,9 @@ default{
                         lastPlayingAnimMultiFileName=curPlayingAnimMultiFileName;
                     }
                 }
-                
-                llSetTimerEvent(playAnimInterval);
+                if(allowMultiAnims==FALSE){
+                    llSetTimerEvent(playAnimInterval);
+                }
                 if(allowAutoAdjustHeight==TRUE && playAnimFloatHeight!=0 && REZ_MODE==FALSE){
                     llOwnerSay("@adjustheight:"+(string)playAnimFloatHeight+"=force");
                 }
@@ -980,7 +1019,16 @@ default{
                             // 后续内容交给Sensor菜单处理
                         }else{
                             playAnimMultiPlayerId=user; // 将操作菜单的玩家id赋给多人id，方便后续申请权限使用
-                            playAnimationByName(msgSub);
+                            if(allowMultiAnims==TRUE){
+                                integer curPlayingMultiIndex=llListFindList(multiAnimsPlaying, [msgSub]);
+                                if(~curPlayingMultiIndex){
+                                    integer curPlayingMultiBool=llList2Integer(multiAnimsPlaying, curPlayingMultiIndex+1);
+                                    multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [!curPlayingMultiBool], curPlayingMultiIndex+1, curPlayingMultiIndex+1);
+                                    playAnimationByName(msgSub);
+                                }
+                            }else{
+                                playAnimationByName(msgSub);
+                            }
                             if(llList2Integer(animParamsData, 4)!=TRUE){ // 多人动画时，不reshow菜单，为申请权限对话框留出空间
                                 showAnimSubMenu(animParentSubMenuName, curAnimSubMenu, user);
                             }
