@@ -114,6 +114,9 @@ Author: JMRY
 Description: A better RLV management system, use link_message to operate RLV restraints.
 
 ***更新记录***
+- 2.0.28 20261216
+    - 加入RLV Sub接口。
+
 - 2.0.27 20261115
     - 加入更多RLV限制。
     - 优化Blind和Echo模式的互斥锁逻辑。
@@ -740,6 +743,7 @@ integer MENU_MSG_NUM=1000;
 integer RLV_MSG_NUM=1001;
 integer RENAMER_MSG_NUM=10011;
 integer RLVEXT_MSG_NUM=10012;
+integer RLVSUB_MSG_NUM=10010;
 
 integer standalone=FALSE;
 default{
