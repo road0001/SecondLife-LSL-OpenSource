@@ -58,6 +58,21 @@ TITLE.EXEC | TITLE.SET.SHOW | 1
 TITLE.EXEC | TITLE.GET.SHOW | 1
 ```
 
+### 内存检测
+#### TITLE.MEMORY
+#### TITLE.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+TITLE.MEMORY
+TITLE.MEMORY.OUT
+// 回调：
+TITLE.EXEC | TITLE.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+TITLE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 打开标题菜单
 #### TITLE.MENU
 - 打开标题菜单

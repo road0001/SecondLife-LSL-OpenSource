@@ -27,6 +27,10 @@ Author: JMRY
 Description: A remote controller for restraint items.
 
 ***更新记录***
+- 1.1.6 20261216
+    - 加入内存检测功能。
+    - 加入RLV附加并写入配置后，自动连接功能。
+
 - 1.1.5 20261204
     - 优化RLV佩戴时，自动写入配置的逻辑。
 
@@ -293,6 +297,7 @@ integer PUNISH_MSG_NUM=90004;
 integer SOUND_MSG_NUM=90005;
 integer MUSIC_MSG_NUM=90006;
 integer RLVATTACH_MSG_NUM=90007;
+integer HEALTH_MSG_NUM=90008;
 
 integer listenHandle;
 integer listenHandleRlvAttach;
@@ -300,8 +305,8 @@ integer rlvAttachEnabled=TRUE;
 
 integer REZ_MODE=FALSE;
 key VICTIM_UUID=NULL_KEY;
-key CONTROL_UUID=NULL_KEY;
-key CONNECT_UUID=NULL_KEY;
+key CONTROL_UUID=NULL_KEY; // 连接物品的UUID
+key CONTROL_USER=NULL_KEY; // 连接玩家的UUID
 
 default{
     state_entry(){
@@ -421,35 +426,35 @@ default{
 				// Object <- Output connect target
 				else if(headerSub=="CONNECT"){
 					if((key)msg1 == llGetKey()){
-                        llRegionSayTo(CONNECT_UUID, REMOTE_CONTROL_CHANNEL, "REMOTE.DISCONNECTED"); // 先断开之前的，再连接新的
+                        llRegionSayTo(CONTROL_USER, REMOTE_CONTROL_CHANNEL, "REMOTE.DISCONNECTED"); // 先断开之前的，再连接新的
 						CONTROL_UUID=id;
-						CONNECT_UUID=user;
+						CONTROL_USER=user;
 						if(user!=NULL_KEY){
-							llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You're controlled by %1% 's %2% .%%;"+userInfo(CONNECT_UUID)+";"+userInfo(CONTROL_UUID), VICTIM_UUID);
-							llRegionSayTo(CONNECT_UUID, REMOTE_CONTROL_CHANNEL, "REMOTE.CONNECTED");
+							llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You're controlled by %1% 's %2% .%%;"+userInfo(CONTROL_USER)+";"+userInfo(CONTROL_UUID), VICTIM_UUID);
+							llRegionSayTo(CONTROL_USER, REMOTE_CONTROL_CHANNEL, "REMOTE.CONNECTED");
 						}
 					}
 				}
 				// Remote Control -> REMOTE.DISCONNECT
 				// Object <- Output connect target
 				else if(headerSub=="DISCONNECT"){
-					if(CONTROL_UUID == id && CONNECT_UUID == user){
-                        llRegionSayTo(CONNECT_UUID, REMOTE_CONTROL_CHANNEL, "REMOTE.DISCONNECTED");
+					if(CONTROL_UUID == id && CONTROL_USER == user){
+                        llRegionSayTo(CONTROL_USER, REMOTE_CONTROL_CHANNEL, "REMOTE.DISCONNECTED");
 						CONTROL_UUID=NULL_KEY;
-						CONNECT_UUID=NULL_KEY;
+						CONTROL_USER=NULL_KEY;
 					}
 				}
 				// Remote Control -> REMOTE.MENU
 				// Object <- mainMenu
 				else if(headerSub=="MENU"){
-					if(CONTROL_UUID == id && CONNECT_UUID == user){
+					if(CONTROL_UUID == id && CONTROL_USER == user){
 						llMessageLinked(LINK_THIS, MAIN_MSG_NUM, "MAIN.MENU", user);
 					}
 				}
 				// Remote Control -> REMOTE.FEATURE | FEATER_MSG_NUM | FEATURE.NAME | FeaterParams1 | FeatureParams2 | ...
 				// Object <- Features
 				else if(headerSub=="FEATURE"){
-					if(CONTROL_UUID == id && CONNECT_UUID == user){
+					if(CONTROL_UUID == id && CONTROL_USER == user){
 						integer FEATER_MSG_NUM=(integer)msg1;
 						llMessageLinked(LINK_THIS, FEATER_MSG_NUM, llDumpList2String(llList2List(msgList, 2, -1), "|"), user);
 					}
@@ -478,6 +483,14 @@ default{
                         @configReply;
                         rlvAttConfigWrited=TRUE;
                         llSay(RLVATT_LISTEN_CHANNEL, RLVATT_OBJECT_NAME+".REPLY||CONFIG||"+(string)llGetOwner()+"||"+llLinksetDataRead("ACCESS_OWNER"));
+                        // Connect to controller
+                        llRegionSayTo(CONTROL_USER, REMOTE_CONTROL_CHANNEL, "REMOTE.DISCONNECTED"); // 先断开之前的，再连接新的
+						CONTROL_UUID=id;
+						CONTROL_USER=user;
+						if(user!=NULL_KEY){
+							llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You're controlled by %1% 's %2% .%%;"+userInfo(CONTROL_USER)+";"+userInfo(CONTROL_UUID), VICTIM_UUID);
+							llRegionSayTo(CONTROL_USER, REMOTE_CONTROL_CHANNEL, "REMOTE.CONNECTED");
+						}
                         // OBJECT_NAME.REPLY || CONFIG || SELF_UUID || OWNER_LIST
                     }
                 }
@@ -503,10 +516,24 @@ default{
 
         if(headerMain=="REMOTE" && headerSub!="EXEC"){
 			string result="";
-            if(headerSub=="MENU"){
+            /*
+            获取内存占用信息
+            REMOTE.MEMORY
+            REMOTE.MEMORY.OUT
+            返回：
+            REMOTE.EXEC | REMOTE.MEMORY | 已用内存; 空闲内存; 可用内存
+            REMOTE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
+            else if(headerSub=="MENU"){
 				/*
 				显示菜单
-				PUNISH.MENU | Parent
+				REMOTE.MENU | Parent
 				*/
 				showMenu(msg1,user);
 			}

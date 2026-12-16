@@ -20,6 +20,9 @@ Author: JMRY
 Description: A arousal controller for restraint items.
 
 ***更新记录***
+- 1.0.6 20261216
+	- 加入内存检测功能。
+
 - 1.0.5 20260430
 	- 加入可独立使用功能。
 
@@ -482,6 +485,20 @@ default{
 					applyOrgasm();
 				}
 			}
+			/*
+            获取内存占用信息
+            AROUSAL.MEMORY
+            AROUSAL.MEMORY.OUT
+            返回：
+            AROUSAL.EXEC | AROUSAL.MEMORY | 已用内存; 空闲内存; 可用内存
+            AROUSAL MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
 			else if(headerSub=="MENU"){
 				/*
 				显示菜单

@@ -20,6 +20,9 @@ Author: JMRY
 Description: A capture feature for restraint items.
 
 ***更新记录***
+- 1.0.5 20261216
+	- 加入内存检测功能。
+
 - 1.0.4 20260815
 	- 优化文本输出。
 
@@ -567,9 +570,23 @@ default{
                     result=(string)llDumpList2String(notecardList, ";");
                 }
             }
+			/*
+            获取内存占用信息
+            CAPTURE.MEMORY
+            CAPTURE.MEMORY.OUT
+            返回：
+            CAPTURE.EXEC | CAPTURE.MEMORY | 已用内存; 空闲内存; 可用内存
+            CAPTURE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
             /*
             显示菜单
-            STRUGGLE.MENU | 上级菜单名
+            CAPTURE.MENU | 上级菜单名
             */
             else if(headerSub=="MENU"){
 				if(headerExt=="SETTING"){

@@ -97,9 +97,15 @@ Lighter,⛹ 更轻,⛹ Lighter
 Shine,✨ 光泽,✨ Shine
 Configs of leash.,牵绳配置。,
 AutoTurn,🔃 自动转向,🔃 AutoTurn
+AutoTurnRLV,🔃 RLV自动转向,🔃 AutoTurnRLV
 StrictMode,🔏 严格模式,🔏 StrictMode
+You,你,
 %1% grabs your leash!,%1% 抓住了你的牵绳！,
 %1% unleashes you.,%1% 放开了你的牵绳。,
+%1% commands you to follow %2%,%1% 命令你跟随 %2%,
+%1% commands you to stop follow.,%1% 命令你停止跟随。,
+%1% passes your leash to%2%.,%1% 将你的牵绳让渡给 %2% 。,
+%1% tied you to%2%.,%1% 将你的牵绳系到 %2% 。,
 You can't %1% yourself in Strict mode!,严格模式下，您不能%1%！,
 ,,
 // Access菜单,,
@@ -152,9 +158,9 @@ Hardcore mode: %b1%,🛐 硬核模式：%b1%,🛐 Hardcore mode: %b1%
 Exceptions mode: %b1%,🛂 例外模式：%b1%,🛂 Exceptions mode: %b1%
 Public mode: %b1%\nGroup mode: %b2%\nHardcore mode: %b3%\nExceptions mode: %b4%,✳ 公开模式：%b1%\n👪 群组模式：%b2%\n🛐 硬核模式：%b3%\n🛂 例外模式：%b4%,✳ Public mode: %b1%\n👪 Group mode: %b2%\n🛐 Hardcore mode: %b3%\n🛂 Exceptions mode: %b4%
 [Empty],[空],
-×Root×,🚫 总主人 🚫,🚫 RootOwner 🚫
-×Escape×,🚫 逃跑 🚫,🚫 Escape 🚫
-×Hardcore×,🚫 硬核模式 🚫,🚫 Hardcore 🚫
+×Root×,🚫总主人🚫,🚫 RootOwner 🚫
+×Escape×,🚫逃跑🚫,🚫 Escape 🚫
+×Hardcore×,🚫硬核模式🚫,🚫 Hardcore 🚫
 You don't have permission to set Root!,您没有权限设置总主人！,
 You can't escape in Hardcore mode!,在硬核模式下，您无法逃跑！,
 You don't have permission to set Hardcore mode!,您没有权限设置硬核模式！,
@@ -263,6 +269,11 @@ ConfusionWords,英文替换,
 ConfusionOthers,中文替换,
 "Input Confusion words, separate with "";"", blank to off (Current: %1%):",输入英文的混淆替换文字，使用“;”分隔，留空禁用（当前：%1%）：,
 "Input Confusion words for other languages, separate with "";"", blank to off (Current: %1%):",输入中文或其他语言的混淆替换文字，使用“;”分隔，留空禁用（当前：%1%）：,
+Your %1% is set to %b2%.,您的%1%已被设为%b2%。,
+RENAMER_DISPLAY_NAME,显示名,Display Name
+RENAMER_FULL_NAME,全名,Full Name
+RENAMER_USER_NAME,用户名,User Name
+RENAMER_OBJECT_NAME,物品名,Object Name
 ,,
 // Timer菜单,,
 RealTime,🕰 现实时间,🕰 RealTime
@@ -420,3 +431,34 @@ S:SetWalkSound,🚶 设置行走声音,🚶 SetWalkSound
 S:Volume,🔊 声音音量,🔊 VolumeSound
 S:VolumeWalkSound,🔊 行走声音音量,🔊 VolumeWalkSound
 This is %1% menu.\nCurrent: %2%,这是%1%菜单。\n当前：%2%,
+,,
+// App-Health菜单,,
+Health,🩺 诊断,🩺 Health
+Main Scripts Health:,主系统脚本诊断：,
+App Scripts Health:,应用脚本诊断：,
+Regist Scripts Health:,注册脚本诊断：,
+Linkset Data Health:,链接集数据诊断：,
+%1% MEMORY USED: %2%/%3% FREE: %4%,%1% 内存使用：%2%/%3% 可用：%4%,
+%1% USED: %2% FREE: %3% COUNT: %4%,%1% 使用：%2% 可用：%3% 数量：%4%,
+MAIN,👤 主控脚本,👤 MAIN
+MENU,📋 菜单脚本,📋 MENU
+RENAMER,💬 易名脚本,💬 RENAMER
+RLVEXT,🚫 RLV扩展,🚫 RLVEXT
+RLVSUB,🚫 RLV子脚本,🚫 RLVSUB
+ACCESS,🔐 权限脚本,🔐 ACCESS
+LANGUAGE,🌐 语言脚本,🌐 LANGUAGE
+TIMER,⏲ 计时脚本,⏲ TIMER
+LEASH,🔗 牵绳脚本,🔗 LEASH
+ANIM,💃 动画脚本,💃 ANIM
+STRUGGLE,💪 挣扎脚本,💪 STRUGGLE
+TEXT,📄 文本脚本,📄 TEXT
+CAPTURE,🫳 抓捕脚本,🫳 CAPTURE
+AROUSAL,💦 PA2唤起脚本,💦 AROUSAL
+TITLE,📰 浮动文本脚本,📰 TITLE
+REMOTE,📱 遥控脚本,📱 REMOTE
+PUNISH,❣ 惩罚脚本,❣ PUNISH
+SOUND,🔊 声音脚本,🔊 SOUND
+MUSIC,🎵 音乐脚本,🎵 MUSIC
+RLVATTACH,👗 RLV附加脚本,👗 RLVATTACH
+HEALTH,🩺 诊断脚本,🩺 HEALTH
+LSDATA,🖇 链接集数据,🖇 LSDATA

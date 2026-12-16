@@ -4,6 +4,10 @@ Author: JMRY
 Description: A better menu management system, use link_message to operate menus.
 
 ***更新记录***
+- 1.3.2 20261216
+    - 加入内存检测功能。
+    - 修复菜单内容较多时，有可能崩溃的bug。
+
 - 1.3.1 20261204
     - 加入获取菜单就绪状态功能。
 
@@ -173,15 +177,6 @@ TODO:
 /*
 基础功能依赖函数
 */
-integer includes(string src, string target){
-    integer startPos = llSubStringIndex(src, target);
-    if(~startPos){
-        return TRUE;
-    }else{
-        return FALSE;
-    }
-}
-
 string trim(string t){
     integer i;
     // list boolList=llParseStringKeepNulls(boolStrList,["|"],[""]);
@@ -233,14 +228,25 @@ string getLanguageKey(string v){
     if(!hasLanguage){
         return v;
     }
-    list lanKeyList=llLinksetDataFindKeys(lanLinkHeader, 0, 0);
-    integer i;
-    for(i=0; i<llGetListLength(lanKeyList); i++){
-        string curKey=llList2String(lanKeyList, i);
-        string curVal=llLinksetDataRead(curKey);
-        if(curVal==v){
-            return llReplaceSubString(curKey, lanLinkHeader, "", 0);
+    integer curIndex=0;
+    integer pageLimit=50;
+    list lanKeyList;
+    while(TRUE){
+        lanKeyList=llLinksetDataListKeys(curIndex, pageLimit);
+        if(lanKeyList==[]){
+            return v;
         }
+        integer i;
+        for(i=0; i<llGetListLength(lanKeyList); i++){
+            string curKey=llList2String(lanKeyList, i);
+            if(llSubStringIndex(curKey, lanLinkHeader)==0){
+                string curVal=llLinksetDataRead(curKey);
+                if(curVal==v){
+                    return llReplaceSubString(curKey, lanLinkHeader, "", 0);
+                }
+            }
+        }
+        curIndex+=pageLimit;
     }
     return v;
 }
@@ -266,9 +272,9 @@ string getLanguageBool(string k){ // 拼接字符串方法之开关，根据传�
     // list boolList=msg2List(boolStrList);
     boolList=strSplit(defaultBoolStrList, "|");
     integer bool=FALSE;
-    if(includes(k, "[1]")){
+    if(~llSubStringIndex(k, "[1]")){
         bool=TRUE;
-    }else if(includes(k, "[0]")){
+    }else if(~llSubStringIndex(k, "[0]")){
         bool=FALSE;
     }else{
         bool=-1;
@@ -309,25 +315,34 @@ integer findMenu(string mname){
 }
 integer registMenu(string mname, string mtext, string mlist, string mparent, integer mtype){
     integer menuIndex=findMenu(mname);
-    // string menuItem=list2Data(mlist);
-    if(~menuIndex){ // 菜单名存在时，覆盖 ~menuIndex等价于menuIndex!=-1，速度更快
-        menuRegistList = llListReplaceList(menuRegistList, [mtext, mlist, parentHeader+mparent, mtype], menuIndex+1, menuIndex+menuRegistLength-2); // 此处更新的list长度比正常短一个，此位置是翻页的保留位，不覆盖
-    }else{ // 菜单名不存在时，插入
-        menuRegistList+=[mname, mtext, mlist, parentHeader+mparent, mtype, 1];
-    }
-    return TRUE;
-}
-
-integer removeMenu(string mname){
-    // setShowMenuPageList(mname,-1);
-    integer menuIndex=findMenu(mname);
-    if(~menuIndex){
-        menuRegistList=llDeleteSubList(menuRegistList, menuIndex, menuIndex+menuRegistLength-1);
+    if(mtext!="MENU.REMOVE"){
+        // string menuItem=list2Data(mlist);
+        if(~menuIndex){ // 菜单名存在时，覆盖 ~menuIndex等价于menuIndex!=-1，速度更快
+            menuRegistList = llListReplaceList(menuRegistList, [mtext, mlist, parentHeader+mparent, mtype], menuIndex+1, menuIndex+menuRegistLength-2); // 此处更新的list长度比正常短一个，此位置是翻页的保留位，不覆盖
+        }else{ // 菜单名不存在时，插入
+            menuRegistList+=[mname, mtext, mlist, parentHeader+mparent, mtype, 1];
+        }
         return TRUE;
     }else{
-        return FALSE;
+        if(~menuIndex){
+            menuRegistList=llDeleteSubList(menuRegistList, menuIndex, menuIndex+menuRegistLength-1);
+            return TRUE;
+        }else{
+            return FALSE;
+        }
     }
 }
+
+// integer removeMenu(string mname){
+//     // setShowMenuPageList(mname,-1);
+//     integer menuIndex=findMenu(mname);
+//     if(~menuIndex){
+//         menuRegistList=llDeleteSubList(menuRegistList, menuIndex, menuIndex+menuRegistLength-1);
+//         return TRUE;
+//     }else{
+//         return FALSE;
+//     }
+// }
 
 integer executeMenu(string mname, integer reset, key user){
     if(mname==""){
@@ -457,9 +472,9 @@ integer showMenu(string mname, string mtext, string mlist, string mparent, integ
                     // 选项式菜单的处理
                     else if(mtype==2){
                         showMenuTextInner+="\n"+(string)(i+offset+1)+". "+getLanguageBool(curMenu);
-                        if(includes(curMenu,"[1]")){
+                        if(~llSubStringIndex(curMenu,"[1]")){
                             menuItems+=[getLanguageBool("\\NL[1]"+(string)(i+offset+1))]; // 纯数字按钮，不得匹配语言
-                        }else if(includes(curMenu,"[0]")){
+                        }else if(~llSubStringIndex(curMenu,"[0]")){
                             menuItems+=[getLanguageBool("\\NL[0]"+(string)(i+offset+1))]; // 纯数字按钮，不得匹配语言
                         }else{
                             menuItems+=["\\NL"+(string)(i+offset+1)]; // 纯数字按钮，不得匹配语言
@@ -557,7 +572,8 @@ default{
                 // showMenu(showMenuName, showMenuText, showMenuListStr, showMenuParent, showMenuType, user);
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.NEXT", user);
             }else if(showMenuType>0 && message == llList2String(pageBu,2)){ // 返回
-                removeMenu(showMenuName); // 返回上级菜单时，移除当前菜单
+                // removeMenu(showMenuName); // 返回上级菜单时，移除当前菜单
+                registMenu(showMenuName, "MENU.REMOVE", "", "", 0); // 返回上级菜单时，移除当前菜单
                 executeMenu(llList2String(showMenuData,3), FALSE, user);
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.BACK", user);
             }else if(showMenuType>0 && message == llList2String(pageBu,3)){ // 关闭
@@ -606,6 +622,7 @@ default{
         string menuCmdSub=llList2String(msgHeaderGroup, 1);
         string menuCmdExt=llList2String(msgHeaderGroup, 2);
         string menuCmdExt2=llList2String(msgHeaderGroup, 3);
+        msgHeaderGroup=[];
 
         string menuName=llList2String(msgList, 1);
         string menuText=llList2String(msgList, 2);
@@ -685,7 +702,8 @@ default{
             MENU.REMOVE | subMenu
             */
             else if(menuCmdSub=="REM" || menuCmdSub=="REMOVE"){
-                result=(string)removeMenu(menuName);
+                // result=(string)removeMenu(menuName);
+                result=(string)registMenu(menuName, "MENU.REMOVE", "", "", 0);
             }
             /*
             清空菜单，格式：标头
@@ -696,6 +714,13 @@ default{
                 llListenRemove(menuListenHandle);
                 llSetTimerEvent(0);
                 result="1";
+            }
+            /*
+            关闭菜单
+            MENU.CLOSE
+            */
+            else if(menuCmdSub=="CLOSE"){
+                llResetScript();
             }
             /*
             输出文本内容
@@ -742,6 +767,20 @@ default{
                 }
             }
             /*
+            获取内存占用信息
+            MENU.MEMORY
+            MENU.MEMORY.OUT
+            返回：
+            MENU.EXEC | MENU.MEMORY | 已用内存; 空闲内存; 可用内存
+            MENU MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(menuCmdSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(menuCmdExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+menuCmd+";"+result, user);
+                }
+            }
+            /*
             菜单执行后，会发送执行结果回调，格式：
             MENU.EXEC | MENU.REG.OPEN.RESET | 1 // 1=成功，0=失败，或其他结果字符串
             */
@@ -749,7 +788,7 @@ default{
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.EXEC|"+msgHeader+"|"+result, user);
             }
         }
-        else if (msgHeader == "LANGUAGE.EXEC" && includes(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
+        else if (msgHeader == "LANGUAGE.EXEC" && ~llSubStringIndex(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
             hasLanguage=TRUE;
         }
         else if (msgHeader == "LANGUAGE.ACTIVE") { // 接收语言系统ACTIVE回调，并应用语言数据

@@ -8,6 +8,10 @@ Author: JMRY
 Description: A better language management system, use link_message to operate languages.
 
 ***更新记录***
+- 1.0.14 20261216
+    - 加入内存检测功能。
+    - 优化内存占用。
+
 - 1.0.13 20261123
     - 优化语言文件不存在或读取失败时的提示。
     - 修复读取语言时，有概率失败的bug。
@@ -162,21 +166,32 @@ string getLanguageKey(string v){
     if(!hasLanguage){
         return v;
     }
-    list lanKeyList=llLinksetDataFindKeys(lanLinkHeader, 0, 0);
-    integer i;
-    for(i=0; i<llGetListLength(lanKeyList); i++){
-        string curKey=llList2String(lanKeyList, i);
-        string curVal=llLinksetDataRead(curKey);
-        if(curVal==v){
-            return llReplaceSubString(curKey, lanLinkHeader, "", 0);
+    integer curIndex=0;
+    integer pageLimit=50;
+    list lanKeyList;
+    while(TRUE){
+        lanKeyList=llLinksetDataListKeys(curIndex, pageLimit);
+        if(lanKeyList==[]){
+            return v;
         }
+        integer i;
+        for(i=0; i<llGetListLength(lanKeyList); i++){
+            string curKey=llList2String(lanKeyList, i);
+            if(llSubStringIndex(curKey, lanLinkHeader)==0){
+                string curVal=llLinksetDataRead(curKey);
+                if(curVal==v){
+                    return llReplaceSubString(curKey, lanLinkHeader, "", 0);
+                }
+            }
+        }
+        curIndex+=pageLimit;
     }
     return v;
 }
 
-string getLanguageVar(string k){ // 拼接字符串方法，用于首尾拼接变量等内容。格式：Text text %1 %2.%%var1;var2
-    list ksp=llParseStringKeepNulls(k, ["%%;"], [""]); // ["Text text %1 %2.", "var1;var2"]
-    string text=getLanguage(llStringTrim(llList2String(ksp, 0), STRING_TRIM));
+string getLanguageVar(string k){ // 拼接字符串方法，用于首尾拼接变量等内容。格式：Text text %1% %2%.%%var1;var2
+    list ksp=llParseStringKeepNulls(k, ["%%;"], [""]); // ["Text text %1% %2%.", "var1;var2"]
+    string text=getLanguage(trim(llList2String(ksp, 0)));
     list var=strSplit(llList2String(ksp, 1), ";"); // ["var1", "var2"]
     integer i;
     for(i=0; i<llGetListLength(var); i++){
@@ -303,146 +318,150 @@ default{
             return;
         }
         /*
-        初始化语言系统
-        LAN.INIT
-        加载语言
-        LAN.LOAD | CN
-        LANGUAGE.LOAD | CN
-        切换语言
-        LAN.CHANGE | CN
-        LANGUAGE.CHANGE | CN
-        获取语言文本
-        LAN.GET | Key1; Key2; Key3
-        LAN.GETV | Key1; Key2; Key3
-        LANGUAGE.GET | Key1; Key2; Key3
-        LANGUAGE.GETV | Key1; Key2; Key3
-        LANGUAGE.GETKEY | Lan1; Lan2; Lan3
-        LANGUAGE.GETNAME
-        语言系统文本输出
-        LAN.OUT.<TYPE> | TEXT | CHANNEL | USER
-        LANGUAGE.OUTPUT.<TYPE> | TEXT | CHANNEL | USER
-        语言功能回调
-        LANGUAGE.EXEC | LAN.LOAD | 0
-        LANGUAGE.EXEC | LAN.LAN.GET | Lan1; Lan2; Lan3
-        LANGUAGE.EXEC | LAN.LAN.GETV | Lan1; Lan2; Lan3
-        LANGUAGE.EXEC | LAN.LAN.GETKEY | Key1; Key2; Key3
-        LANGUAGE.EXEC | LAN.LAN.GETNAME | CN
         语言加载完毕回调
         LANGUAGE.ACTIVE | CN
         */
-        list msgList=bundle2List(msg);
-        list resultList=[];
-        integer msgCount=llGetListLength(msgList);
-        integer mi;
-        for(mi=0; mi<msgCount; mi++){
-            string str=llList2String(msgList, mi);
-            if (llGetSubString(str, 0, 2) == "LAN" && !includes(str, "EXEC")) {
-                list lanCmdList=msg2List(str);
-                string lanCmdStr=llList2String(lanCmdList, 0);
-                list lanCmdGroup=llParseStringKeepNulls(lanCmdStr, ["."], [""]);
-    
-                string lanCmd=llList2String(lanCmdGroup, 0);
-                string lanCmdSub=llList2String(lanCmdGroup, 1);
-                string lanCmdExt=llList2String(lanCmdGroup, 2);
 
-                string lanName=llList2String(lanCmdList, 1);
-                string lanText=llList2String(lanCmdList, 2);
-                string lanExt =llList2String(lanCmdList, 3);
+        list lanCmdList=msg2List(msg);
+        string lanCmdStr=llList2String(lanCmdList, 0);
+        list lanCmdGroup=llParseStringKeepNulls(lanCmdStr, ["."], [""]);
 
-                string result="";
+        string lanCmd=llList2String(lanCmdGroup, 0);
+        string lanCmdSub=llList2String(lanCmdGroup, 1);
+        string lanCmdExt=llList2String(lanCmdGroup, 2);
 
-                if(lanCmd=="LAN" || lanCmd=="LANGUAGE"){
-                    if(lanCmdSub=="INIT"){
-                        hasLanguage=TRUE;
-                        result=(string)TRUE;
-                    }
-                    if(lanCmdSub=="LOAD" || lanCmdSub=="CHANGE"){
-                        result=(string)readLanguageNotecards(lanName, user);
-                    }
-                    else if(lanCmdSub=="GET"){
-                        list kList=data2List(lanName);
-                        integer count=llGetListLength(kList);
-                        if(count>0){
-                            list lList=[];
-                            integer i;
-                            for(i=0; i<count; i++){
-                                lList+=getLanguage(llList2String(kList,i)); // 此处获取的是原始的语言文本，不能拼接变量，因此用gl而不是glv
-                            }
-                            result=list2Data(lList);
-                        }else{
-                            result=list2Data(kList); // GET参数为空时，返回所有语言key、val的list
-                        }
-                    }
-                    else if(lanCmdSub=="GETV"){
-                        list kList=data2List(lanName);
-                        list lList=[];
-                        integer count=llGetListLength(kList);
-                        integer i;
-                        for(i=0; i<count; i++){
-                            lList+=getLanguageVar(llList2String(kList,i)); // 此处获取的是拼接变量的语言文本
-                        }
-                        result=list2Data(lList);
-                    }
-                    else if(lanCmdSub=="GETKEY"){
-                        list lList=data2List(lanName);
-                        list kList=[];
-                        integer count=llGetListLength(kList);
-                        integer i;
-                        for(i=0; i<count; i++){
-                            kList+=getLanguageKey(llList2String(lList,i));
-                        }
-                        result=list2Data(kList);
-                    }
-                    else if(lanCmdSub=="GETNAME"){
-                        result=curLanName;
-                    }
-                    else if(lanCmdSub=="OUT" || lanCmdSub=="OUTPUT"){
-                        string outputText=getLanguageVar(lanName);
-                        integer outputChannel=(integer)lanText;
-                        key outputUser=(key)lanExt;
-                        if(lanCmdExt=="" || lanCmdExt=="OWNER" || lanCmdExt=="SELF"){
-                            llOwnerSay(outputText);
-                        }else if(lanCmdExt=="SAY"){
-                            llSay(outputChannel, outputText);
-                        }else if(lanCmdExt=="WHISPER"){
-                            llWhisper(outputChannel, outputText);
-                        }else if(lanCmdExt=="SHOUT"){
-                            llShout(outputChannel, outputText);
-                        }else if(lanCmdExt=="TO"){
-                            llRegionSayTo(outputUser, outputChannel, outputText);
-                        }else if(lanCmdExt=="REGION"){
-                            llRegionSay(outputChannel, outputText);
-                        }
-                    }
-                    else if(lanCmdSub=="MENU"){
-                        showLanguageMenu(lanName, user);
-                    }
-                }
+        string lanName=llList2String(lanCmdList, 1);
+        string lanText=llList2String(lanCmdList, 2);
+        string lanExt =llList2String(lanCmdList, 3);
 
-                if(result!=""){
-                    list lanExeResult=[
-                        "LANGUAGE.EXEC", lanCmdStr, result
-                    ];
-                    resultList+=[list2Msg(lanExeResult)];
-                    //llMessageLinked(LINK_SET, 0, list2Msg(menuExeResult), user); // 菜单处理完成后的回调
+        if((lanCmd=="LAN" || lanCmd=="LANGUAGE") && lanCmdSub!="EXEC"){
+            string result="";
+            /*
+            初始化语言系统
+            LAN.INIT
+            LANGUAGE.INIT
+            回调
+            LANGUAGE.EXEC | LAN.INIT | 1
+            */
+            if(lanCmdSub=="INIT"){
+                hasLanguage=TRUE;
+                result=(string)TRUE;
+            }
+            /*
+            加载语言
+            LAN.LOAD | CN
+            LANGUAGE.LOAD | CN
+            切换语言
+            LAN.CHANGE | CN
+            LANGUAGE.CHANGE | CN
+            回调：
+            LANGUAGE.EXEC | LAN.LOAD | 1
+            */
+            if(lanCmdSub=="LOAD" || lanCmdSub=="CHANGE"){
+                result=(string)readLanguageNotecards(lanName, user);
+            }
+            /*
+            获取语言文本
+            LAN.GET | Key1; Key2; Key3
+            LAN.GETV | Key1; Key2; Key3
+            LANGUAGE.GET | Key1; Key2; Key3
+            LANGUAGE.GETV | Key1; Key2; Key3
+            LANGUAGE.GETKEY | Lan1; Lan2; Lan3
+            LANGUAGE.GETNAME
+            回调：
+            LANGUAGE.EXEC | LAN.LAN.GET | Lan1; Lan2; Lan3
+            LANGUAGE.EXEC | LAN.LAN.GETV | Lan1; Lan2; Lan3
+            LANGUAGE.EXEC | LAN.LAN.GETKEY | Key1; Key2; Key3
+            LANGUAGE.EXEC | LAN.LAN.GETNAME | CN
+            */
+            else if(lanCmdSub=="GET"){
+                list kList=data2List(lanName);
+                integer count=llGetListLength(kList);
+                if(count>0){
+                    list lList=[];
+                    integer i;
+                    for(i=0; i<count; i++){
+                        lList+=getLanguage(llList2String(kList,i)); // 此处获取的是原始的语言文本，不能拼接变量，因此用gl而不是glv
+                    }
+                    result=list2Data(lList);
+                }else{
+                    result=list2Data(kList); // GET参数为空时，返回所有语言key、val的list
                 }
             }
-            else if (includes(str, "MENU.ACTIVE")) {
-                list menuCmdList=msg2List(str);
-                string menuName=llList2String(menuCmdList, 1);
-                string menuText=llList2String(menuCmdList, 2);
-
-                if(menuText=="Language"){
-                    showLanguageMenu(menuName, user);
-                }else if(menuName=="languageMenu" && menuText!=""){
-                    //readLanguageNotecards(menuText); // 由于需要语言的执行回调LANGUAGE.EXEC，因此不允许直接调用
-                    llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.CHANGE|"+menuText, user);
+            else if(lanCmdSub=="GETV"){
+                list kList=data2List(lanName);
+                list lList=[];
+                integer count=llGetListLength(kList);
+                integer i;
+                for(i=0; i<count; i++){
+                    lList+=getLanguageVar(llList2String(kList,i)); // 此处获取的是拼接变量的语言文本
                 }
+                result=list2Data(lList);
+            }
+            else if(lanCmdSub=="GETKEY"){
+                list lList=data2List(lanName);
+                list kList=[];
+                integer count=llGetListLength(kList);
+                integer i;
+                for(i=0; i<count; i++){
+                    kList+=getLanguageKey(llList2String(lList,i));
+                }
+                result=list2Data(kList);
+            }
+            else if(lanCmdSub=="GETNAME"){
+                result=curLanName;
+            }
+            /*
+            语言系统文本输出
+            LAN.OUT.<TYPE> | TEXT | CHANNEL | USER
+            LANGUAGE.OUTPUT.<TYPE> | TEXT | CHANNEL | USER
+            */
+            else if(lanCmdSub=="OUT" || lanCmdSub=="OUTPUT"){
+                string outputText=getLanguageVar(lanName);
+                integer outputChannel=(integer)lanText;
+                key outputUser=(key)lanExt;
+                if(lanCmdExt=="" || lanCmdExt=="OWNER" || lanCmdExt=="SELF"){
+                    llOwnerSay(outputText);
+                }else if(lanCmdExt=="SAY"){
+                    llSay(outputChannel, outputText);
+                }else if(lanCmdExt=="WHISPER"){
+                    llWhisper(outputChannel, outputText);
+                }else if(lanCmdExt=="SHOUT"){
+                    llShout(outputChannel, outputText);
+                }else if(lanCmdExt=="TO"){
+                    llRegionSayTo(outputUser, outputChannel, outputText);
+                }else if(lanCmdExt=="REGION"){
+                    llRegionSay(outputChannel, outputText);
+                }
+            }
+            /*
+            获取内存占用信息
+            LANGUAGE.MEMORY
+            LANGUAGE.MEMORY.OUT
+            返回：
+            LANGUAGE.EXEC | LANGUAGE.MEMORY | 已用内存; 空闲内存; 可用内存
+            LANGUAGE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(lanCmdSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(lanCmdExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+lanCmd+";"+result, user);
+                }
+            }
+            else if(lanCmdSub=="MENU"){
+                showLanguageMenu(lanName, user);
+            }
+            if(result!=""){
+                llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.EXEC|"+lanCmdStr+"|"+result, user); // 菜单处理完成后的回调
             }
         }
-
-        if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, LAN_MSG_NUM, list2Bundle(resultList), user); // 菜单处理完成后的回调
+        else if(lanCmd=="MENU" && lanCmdSub=="ACTIVE"){
+            if(lanText=="Language"){
+                showLanguageMenu(lanName, user);
+            }else if(lanName=="languageMenu" && lanText!=""){
+                //readLanguageNotecards(menuText); // 由于需要语言的执行回调LANGUAGE.EXEC，因此不允许直接调用
+                llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.CHANGE|"+lanText, user);
+            }
         }
     }
     dataserver(key query_id, string data){

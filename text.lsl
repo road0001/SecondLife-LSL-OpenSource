@@ -11,6 +11,9 @@ Author: JMRY
 Description: A text system, use link_message to operate text things.
 
 ***更新记录***
+- 1.0.4 20261216
+	- 加入内存检测功能。
+
 - 1.0.3 20260419
 	- 加入\NL不进行语言匹配功能。
 
@@ -380,6 +383,20 @@ default{
 				}
 				displayText();
 			}
+			/*
+            获取内存占用信息
+            TEXT.MEMORY
+            TEXT.MEMORY.OUT
+            返回：
+            TEXT.EXEC | TEXT.MEMORY | 已用内存; 空闲内存; 可用内存
+            TEXT MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
 			if(result!=""){
                 llMessageLinked(LINK_SET, TEXT_MSG_NUM, "TEXT.EXEC|"+msgHeader+"|"+result, user);
             }

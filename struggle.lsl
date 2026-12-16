@@ -16,6 +16,9 @@ Author: JMRY
 Description: A struggle system, use link_message to operate struggle things.
 
 ***更新记录***
+- 1.0.11 20261216
+    - 加入内存检测功能。
+
 - 1.0.10 20260807
     - 修复读取记事卡列表错误的bug。
 
@@ -599,6 +602,20 @@ default{
                         }
                     }
                     result=(string)list2Data(notecardList);
+                }
+            }
+            /*
+            获取内存占用信息
+            STRUGGLE.MEMORY
+            STRUGGLE.MEMORY.OUT
+            返回：
+            STRUGGLE.EXEC | STRUGGLE.MEMORY | 已用内存; 空闲内存; 可用内存
+            STRUGGLE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
                 }
             }
             /*

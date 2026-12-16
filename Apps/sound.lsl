@@ -23,6 +23,9 @@ Author: JMRY
 Description: A sound effects for restraint items.
 
 ***更新记录***
+- 1.0.5 20261216
+	- 加入内存检测功能。
+
 - 1.0.4 20260806
 	- 优化行走声音权限申请逻辑，REZ模式时不申请权限。
 
@@ -441,6 +444,20 @@ default{
 					}
 				}
 			}
+			/*
+            获取内存占用信息
+            SOUND.MEMORY
+            SOUND.MEMORY.OUT
+            返回：
+            SOUND.EXEC | SOUND.MEMORY | 已用内存; 空闲内存; 可用内存
+            SOUND MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
 			else if(headerSub=="MENU"){
 				showMenu("Main", msg1, user);
 			}

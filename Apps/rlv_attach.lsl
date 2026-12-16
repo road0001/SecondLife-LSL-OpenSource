@@ -29,6 +29,9 @@ Author: JMRY
 Description: A RLV Attach App for restraint items.
 
 ***更新记录***
+- 1.0.1 20261216
+    - 加入内存检测功能。
+
 - 1.0 20261204
     - 完成主要功能。
 ***更新记录***
@@ -417,10 +420,24 @@ default{
                     setConfigEnabled(msg1, (integer)msg2);
                 }
             }
+            /*
+            获取内存占用信息
+            RLVATTACH.MEMORY
+            RLVATTACH.MEMORY.OUT
+            返回：
+            RLVATTACH.EXEC | RLVATTACH.MEMORY | 已用内存; 空闲内存; 可用内存
+            RLVATTACH MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
             else if(headerSub=="MENU"){
 				/*
 				显示菜单
-				PUNISH.MENU | Parent
+				RLVATTACH.MENU | Parent
 				*/
 				showMenu(msg1,user);
 			}

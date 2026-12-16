@@ -248,6 +248,21 @@ RLV.SET.CONNECT
 RLV.EXEC | RLV.SET.CONNECT | 1
 ```
 
+### 内存检测
+#### RLV.MEMORY
+#### RLV.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+RLV.MEMORY
+RLV.MEMORY.OUT
+// 回调：
+RLV.EXEC | RLV.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+RLV MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示RLV菜单
 #### RLV.MENU
 - 立即显示RLV菜单。

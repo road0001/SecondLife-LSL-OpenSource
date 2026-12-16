@@ -11,6 +11,10 @@ Author: JMRY
 Description: A better timer control system, use link_message to operate timers.
 
 ***更新记录***
+- 1.0.14 20261216
+    - 加入内存检测功能。
+    - 优化内存占用。
+
 - 1.0.13 20260807
     - 修复读取记事卡列表错误的bug。
 
@@ -375,275 +379,267 @@ default{
             return;
         }
 
-        list msgList=bundle2List(msg);
-        list resultList=[];
-        integer msgCount=llGetListLength(msgList);
-        integer mi;
-        for(mi=0; mi<msgCount; mi++){
-            string str=llList2String(msgList, mi);
-            if (llGetSubString(str, 0, 5) == "TIMER." && !includes(str, "EXEC")) {
-                list timerMsgList=msg2List(str);
-                string timerMsgStr=llList2String(timerMsgList, 0);
-                list timerMsgGroup=llParseStringKeepNulls(timerMsgStr, ["."], [""]);
+        list timerMsgList=msg2List(msg);
+        string timerMsgStr=llList2String(timerMsgList, 0);
+        list timerMsgGroup=llParseStringKeepNulls(timerMsgStr, ["."], [""]);
 
-                string timerMsg=llList2String(timerMsgGroup, 0);
-                string timerMsgSub=llList2String(timerMsgGroup, 1);
-                string timerMsgExt=llList2String(timerMsgGroup, 2);
-                string timerMsgExt2=llList2String(timerMsgGroup, 3);
+        string timerMsg=llList2String(timerMsgGroup, 0);
+        string timerMsgSub=llList2String(timerMsgGroup, 1);
+        string timerMsgExt=llList2String(timerMsgGroup, 2);
+        string timerMsgExt2=llList2String(timerMsgGroup, 3);
 
-                string timerMsgName=llList2String(timerMsgList, 1);
-                string timerMsgCmd=llList2String(timerMsgList, 2);
+        string timerMsgName=llList2String(timerMsgList, 1);
+        string timerMsgCmd=llList2String(timerMsgList, 2);
 
-                string result="";
-                if(timerMsgSub=="ADD"){
+        if(timerMsg=="TIMER" && timerMsgSub!="EXEC"){
+            string result="";
+            if(timerMsgSub=="ADD"){
+                /*
+                添加时长：TIMER.ADD | SECONDS
+                */
+                result=(string)addTimer((integer)timerMsgName);
+            }
+            else if(timerMsgSub=="SET"){
+                if(timerMsgExt=="TYPE"){
                     /*
-                    添加时长：TIMER.ADD | SECONDS
+                    设置计时器类型：TIMER.SET.TYPE | 0
+                    类型：0=现实时间；1=在线时间
                     */
-                    result=(string)addTimer((integer)timerMsgName);
+                    result=(string)setTimerType((integer)timerMsgName);
                 }
-                else if(timerMsgSub=="SET"){
-                    if(timerMsgExt=="TYPE"){
+                else if(timerMsgExt=="TEXT"){
+                    if(timerMsgExt2=="SHOW"){
                         /*
-                        设置计时器类型：TIMER.SET.TYPE | 0
-                        类型：0=现实时间；1=在线时间
+                        设置计时器文字显示：TIMER.SET.TEXT.SHOW | BOOL
                         */
-                        result=(string)setTimerType((integer)timerMsgName);
+                        timerTextBool=(integer)timerMsgName;
+                        result=(string)timerTextBool;
                     }
-                    else if(timerMsgExt=="TEXT"){
-                        if(timerMsgExt2=="SHOW"){
-                            /*
-                            设置计时器文字显示：TIMER.SET.TEXT.SHOW | BOOL
-                            */
-                            timerTextBool=(integer)timerMsgName;
-                            result=(string)timerTextBool;
-                        }
-                        else if(timerMsgExt2=="COLOR"){
-                            /*
-                            设置计时器文字颜色：TIMER.SET.TEXT.COLOR | <R, G, B>
-                            */
-                            timerTextColor=(vector)timerMsgName;
-                            result=(string)timerTextColor;
-                        }
-                        else if(timerMsgExt2=="ALPHA"){
-                            /*
-                            设置计时器文字透明度：TIMER.SET.TEXT.ALPHA | 1.0
-                            */
-                            timerTextAlpha=(float)timerMsgName;
-                            result=(string)timerTextAlpha;
-                        }
-                    }
-                    else if(timerMsgExt=="CONNECT"){
+                    else if(timerMsgExt2=="COLOR"){
                         /*
-                        获取计时器与锁联动状态：TIMER.SET.CONNECT | 1
-                        返回：TIMER.EXEC | TIMER.SET.CONNECT | 1
+                        设置计时器文字颜色：TIMER.SET.TEXT.COLOR | <R, G, B>
                         */
-                        lockRLVConnect=(integer)timerMsgName;
-                        result=(string)lockRLVConnect;
+                        timerTextColor=(vector)timerMsgName;
+                        result=(string)timerTextColor;
                     }
-                    else{
+                    else if(timerMsgExt2=="ALPHA"){
                         /*
-                        设置时长：TIMER.SET | SECONDS
+                        设置计时器文字透明度：TIMER.SET.TEXT.ALPHA | 1.0
                         */
-                        result=(string)setTimer((integer)timerMsgName);
+                        timerTextAlpha=(float)timerMsgName;
+                        result=(string)timerTextAlpha;
                     }
                 }
-                else if(timerMsgSub=="GET"){
-                    if(timerMsgExt=="TYPE"){
-                        /*
-                        获取计时器类型：TIMER.GET.TYPE
-                        返回：TIMER.EXEC | TIMER.GET.TYPE | 0
-                        类型：0=现实时间；1=在线时间
-                        */
-                        result=(string)timerType;
-                    }
-                    else if(timerMsgExt=="TEXT"){
-                        /*
-                        获取计时器文字状态：TIMER.GET.TEXT
-                        返回：TIMER.EXEC | TIMER.GET.TEXT | BOOL; COLOR; ALPHA
-                        类型：0=现实时间；1=在线时间
-                        */
-                        result=list2Data([timerTextBool, timerTextColor, timerTextAlpha]);
-                    }
-                    else if(timerMsgExt=="CONNECT"){
-                        /*
-                        获取计时器与锁联动状态：TIMER.GET.CONNECT
-                        返回：TIMER.EXEC | TIMER.GET.CONNECT | 1
-                        */
-                        result=(string)lockRLVConnect;
-                    }
-                    else if(timerMsgExt=="READY"){
-                        llMessageLinked(LINK_THIS, TIMER_MSG_NUM, "TIMER.READY", NULL_KEY);
-                    }
-                    else{
-                        /*
-                        获取计时器时长：TIMER.GET
-                        返回：TIMER.EXEC | TIMER.GET | STATUS; TYPE; CURRENT; TOTAL
-                        */
-                        result=list2Data([timerStatus, timerType, timerCurrent, timerLength]);
-                    }
-                }
-                else if(timerMsgSub=="PAUSE"){
+                else if(timerMsgExt=="CONNECT"){
                     /*
-                    暂停计时器：TIMER.PAUSE
+                    获取计时器与锁联动状态：TIMER.SET.CONNECT | 1
+                    返回：TIMER.EXEC | TIMER.SET.CONNECT | 1
                     */
-                    result=(string)setTimerRunning(0);
+                    lockRLVConnect=(integer)timerMsgName;
+                    result=(string)lockRLVConnect;
                 }
-                else if(timerMsgSub=="RUN"){
+                else{
                     /*
-                    恢复计时器：TIMER.RUN
+                    设置时长：TIMER.SET | SECONDS
                     */
-                    result=(string)setTimerRunning(1);
-                }
-                else if(timerMsgSub=="RESTART"){
-                    /*
-                    重置并开始计时器：TIMER.RESTART
-                    */
-                    result=(string)setTimerRunning(2);
-                }
-                else if(timerMsgSub=="CLEAR"){
-                    /*
-                    重置计时器：TIMER.CLEAR
-                    */
-                    setTimer(0);
-                    setTimerRunning(FALSE);
-                    result="1";
-                }
-                else if(timerMsgSub=="LOAD"){
-                    /*
-                    读取记事卡（将覆盖现有的Notecard数据）
-                    TIMER.LOAD | file1
-                    返回：
-                    TIMER.EXEC | TIMER.LOAD | 1
-                    */
-                    if(timerMsgExt==""){
-                        readNotecardLine=0;
-                        curNotecardName=timerMsgName;
-                        readNotecardName=notecardHeader+timerMsgName;
-                        if (llGetInventoryType(readNotecardName) == INVENTORY_NOTECARD) {
-                            llOwnerSay("Begin reading Timer settings: "+timerMsgName);
-                            readNotecardQuery=llGetNotecardLine(readNotecardName, readNotecardLine); // 通过给readNotecardQuery赋llGetNotecardLine的key，从而触发datasever事件
-                            // 后续功能交给下方datasever处理
-                            result=(string)TRUE;
-                        }else{
-                            llMessageLinked(LINK_SET, TIMER_MSG_NUM, "TIMER.LOAD.NOTECARD|"+timerMsgName+"|0", NULL_KEY); // Notecard成功读取记事卡后回调
-                            result=(string)FALSE;
-                        }
-                    }
-                    /*
-                    读取记事卡列表
-                    TIMER.LOAD.LIST
-                    返回：
-                    TIMER.EXEC | TIMER.LOAD.LIST | file1; file2; file3 ...
-                    */
-                    else if(timerMsgExt=="LIST"){
-                        list notecardList=[];
-                        integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
-                        integer i;
-                        for (i=0; i<count; i++){
-                            string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
-                            if(llGetSubString(notecardName, 0, llStringLength(notecardHeader)-1)==notecardHeader){
-                                notecardList+=[llGetSubString(notecardName, llStringLength(notecardHeader), -1)];
-                            }
-                        }
-                        result=(string)list2Data(notecardList);
-                    }
-                }
-                else if(timerMsgSub=="MENU"){
-                    /*
-                    显示菜单
-                    TIMER.MENU | 上级菜单名
-                    */
-                    showTimerMenu(timerMsgName, user);
-                }
-
-                if(result!=""){
-                    list timerExeResult=[
-                        "TIMER.EXEC", timerMsgStr, result
-                    ];
-                    resultList+=[list2Msg(timerExeResult)];
+                    result=(string)setTimer((integer)timerMsgName);
                 }
             }
-            else if(llGetSubString(str, 0, 4) == "MENU." && includes(str, "ACTIVE")) {
-                // MENU.ACTIVE | mainMenu | Access
-                list menuCmdList=msg2List(str);
-                string menuCmdStr=llList2String(menuCmdList, 0);
-                list menuCmdGroup=llParseStringKeepNulls(menuCmdStr, ["."], [""]);
-    
-                string menuCmd=llList2String(menuCmdGroup, 0);
-                string menuCmdSub=llList2String(menuCmdGroup, 1);
-    
-                string menuName=llList2String(menuCmdList, 1);
-                string menuButton=llList2String(menuCmdList, 2);
+            else if(timerMsgSub=="GET"){
+                if(timerMsgExt=="TYPE"){
+                    /*
+                    获取计时器类型：TIMER.GET.TYPE
+                    返回：TIMER.EXEC | TIMER.GET.TYPE | 0
+                    类型：0=现实时间；1=在线时间
+                    */
+                    result=(string)timerType;
+                }
+                else if(timerMsgExt=="TEXT"){
+                    /*
+                    获取计时器文字状态：TIMER.GET.TEXT
+                    返回：TIMER.EXEC | TIMER.GET.TEXT | BOOL; COLOR; ALPHA
+                    类型：0=现实时间；1=在线时间
+                    */
+                    result=list2Data([timerTextBool, timerTextColor, timerTextAlpha]);
+                }
+                else if(timerMsgExt=="CONNECT"){
+                    /*
+                    获取计时器与锁联动状态：TIMER.GET.CONNECT
+                    返回：TIMER.EXEC | TIMER.GET.CONNECT | 1
+                    */
+                    result=(string)lockRLVConnect;
+                }
+                else if(timerMsgExt=="READY"){
+                    llMessageLinked(LINK_THIS, TIMER_MSG_NUM, "TIMER.READY", NULL_KEY);
+                }
+                else{
+                    /*
+                    获取计时器时长：TIMER.GET
+                    返回：TIMER.EXEC | TIMER.GET | STATUS; TYPE; CURRENT; TOTAL
+                    */
+                    result=list2Data([timerStatus, timerType, timerCurrent, timerLength]);
+                }
+            }
+            else if(timerMsgSub=="PAUSE"){
+                /*
+                暂停计时器：TIMER.PAUSE
+                */
+                result=(string)setTimerRunning(0);
+            }
+            else if(timerMsgSub=="RUN"){
+                /*
+                恢复计时器：TIMER.RUN
+                */
+                result=(string)setTimerRunning(1);
+            }
+            else if(timerMsgSub=="RESTART"){
+                /*
+                重置并开始计时器：TIMER.RESTART
+                */
+                result=(string)setTimerRunning(2);
+            }
+            else if(timerMsgSub=="CLEAR"){
+                /*
+                重置计时器：TIMER.CLEAR
+                */
+                setTimer(0);
+                setTimerRunning(FALSE);
+                result="1";
+            }
+            else if(timerMsgSub=="LOAD"){
+                /*
+                读取记事卡（将覆盖现有的Notecard数据）
+                TIMER.LOAD | file1
+                返回：
+                TIMER.EXEC | TIMER.LOAD | 1
+                */
+                if(timerMsgExt==""){
+                    readNotecardLine=0;
+                    curNotecardName=timerMsgName;
+                    readNotecardName=notecardHeader+timerMsgName;
+                    if (llGetInventoryType(readNotecardName) == INVENTORY_NOTECARD) {
+                        llOwnerSay("Begin reading Timer settings: "+timerMsgName);
+                        readNotecardQuery=llGetNotecardLine(readNotecardName, readNotecardLine); // 通过给readNotecardQuery赋llGetNotecardLine的key，从而触发datasever事件
+                        // 后续功能交给下方datasever处理
+                        result=(string)TRUE;
+                    }else{
+                        llMessageLinked(LINK_SET, TIMER_MSG_NUM, "TIMER.LOAD.NOTECARD|"+timerMsgName+"|0", NULL_KEY); // Notecard成功读取记事卡后回调
+                        result=(string)FALSE;
+                    }
+                }
+                /*
+                读取记事卡列表
+                TIMER.LOAD.LIST
+                返回：
+                TIMER.EXEC | TIMER.LOAD.LIST | file1; file2; file3 ...
+                */
+                else if(timerMsgExt=="LIST"){
+                    list notecardList=[];
+                    integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
+                    integer i;
+                    for (i=0; i<count; i++){
+                        string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
+                        if(llGetSubString(notecardName, 0, llStringLength(notecardHeader)-1)==notecardHeader){
+                            notecardList+=[llGetSubString(notecardName, llStringLength(notecardHeader), -1)];
+                        }
+                    }
+                    result=(string)list2Data(notecardList);
+                }
+            }
+            /*
+            获取内存占用信息
+            STRUGGLE.MEMORY
+            STRUGGLE.MEMORY.OUT
+            返回：
+            STRUGGLE.EXEC | STRUGGLE.MEMORY | 已用内存; 空闲内存; 可用内存
+            STRUGGLE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(timerMsgSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(timerMsgExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+timerMsg+";"+result, user);
+                }
+            }
+            else if(timerMsgSub=="MENU"){
+                /*
+                显示菜单
+                TIMER.MENU | 上级菜单名
+                */
+                showTimerMenu(timerMsgName, user);
+            }
 
-                if(menuButton==timerMenuText){
-                    showTimerMenu(menuName, user);
-                }
-                else if(menuName==timerMenuName && menuButton!=""){
-                    if(menuButton=="RealTime"){
-                        timerType=TIMER_TYPE_ONLINE;
-                    }
-                    else if(menuButton=="OnlineTime"){
-                        timerType=TIMER_TYPE_REAL;
-                    }
-                    else if(menuButton=="StartTimer"){
-                        setTimerRunning(-1);
-                    }
-                    else if(menuButton=="Restart"){
-                        setTimerRunning(2);
-                    }
-                    else if(menuButton=="ShowTimer"){
-                        if(timerTextBool==TRUE){
-                            timerTextBool=FALSE;
-                        }else{
-                            timerTextBool=TRUE;
-                        }
-                    }
-                    else if(menuButton=="Clear"){
-                        setTimer(0);
-                        setTimerRunning(FALSE);
-                    }
-                    else if(includes(menuButton, "+") || includes(menuButton, "-")){
-                        list timerAddParams=llParseStringKeepNulls(menuButton,[" "],[""]);
-                        integer timerNumber=str2Num(llList2String(timerAddParams, 0));
-                        integer timerIncrease=1;
-                        string timerUnit=llList2String(timerAddParams, 1);
-                        if(timerUnit=="Second"){
-                            timerIncrease=1;
-                        }else if(timerUnit=="Minute"){
-                            timerIncrease=60;
-                        }else if(timerUnit=="Hour"){
-                            timerIncrease=3600;
-                        }else if(timerUnit=="Day"){
-                            timerIncrease=86400;
-                        }
-                        addTimer(timerNumber * timerIncrease);
-                    }
-                    showTimerMenu(timerParentMenuName, user);
-                }
-            }
-            else if(num==RLV_MSG_NUM && lockRLVConnect==TRUE){
-                if(str=="RLV.LOCK|1" && timerLength>0){
-                    setTimerRunning(2);
-                }
-                else if(str=="RLV.LOCK|0"){
-                    setTimerRunning(FALSE);
-                }
-            }
-            else if(num==LAN_MSG_NUM){
-                // 语言功能监听
-                if (includes(str, "LANGUAGE.EXEC") && includes(str, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
-                    hasLanguage=TRUE;
-                }
-            }
-            else if(num==TEXT_MSG_NUM){
-                // 语言功能监听
-                if (includes(str, "TEXT.READY")) { // 接收语言系统INIT回调，并启用语言功能
-                    TEXT_READY=TRUE;
-                }
+            if(result!=""){
+                llMessageLinked(LINK_SET, TIMER_MSG_NUM, timerMsg+".EXEC|"+timerMsgStr+"|"+result, user); // 处理完成后的回调
             }
         }
-        if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, TIMER_MSG_NUM, list2Bundle(resultList), user); // 处理完成后的回调
+        else if(timerMsg=="MENU" && timerMsgSub=="ACTIVE"){
+            string menuName=timerMsgName;
+            string menuButton=timerMsgCmd;
+            if(menuButton==timerMenuText){
+                showTimerMenu(menuName, user);
+            }
+            else if(menuName==timerMenuName && menuButton!=""){
+                if(menuButton=="RealTime"){
+                    timerType=TIMER_TYPE_ONLINE;
+                }
+                else if(menuButton=="OnlineTime"){
+                    timerType=TIMER_TYPE_REAL;
+                }
+                else if(menuButton=="StartTimer"){
+                    setTimerRunning(-1);
+                }
+                else if(menuButton=="Restart"){
+                    setTimerRunning(2);
+                }
+                else if(menuButton=="ShowTimer"){
+                    if(timerTextBool==TRUE){
+                        timerTextBool=FALSE;
+                    }else{
+                        timerTextBool=TRUE;
+                    }
+                }
+                else if(menuButton=="Clear"){
+                    setTimer(0);
+                    setTimerRunning(FALSE);
+                }
+                else if(includes(menuButton, "+") || includes(menuButton, "-")){
+                    list timerAddParams=llParseStringKeepNulls(menuButton,[" "],[""]);
+                    integer timerNumber=str2Num(llList2String(timerAddParams, 0));
+                    integer timerIncrease=1;
+                    string timerUnit=llList2String(timerAddParams, 1);
+                    if(timerUnit=="Second"){
+                        timerIncrease=1;
+                    }else if(timerUnit=="Minute"){
+                        timerIncrease=60;
+                    }else if(timerUnit=="Hour"){
+                        timerIncrease=3600;
+                    }else if(timerUnit=="Day"){
+                        timerIncrease=86400;
+                    }
+                    addTimer(timerNumber * timerIncrease);
+                }
+                showTimerMenu(timerParentMenuName, user);
+            }
+        }
+        else if(num==RLV_MSG_NUM && lockRLVConnect==TRUE){
+            if(msg=="RLV.LOCK|1" && timerLength>0){
+                setTimerRunning(2);
+            }
+            else if(msg=="RLV.LOCK|0"){
+                setTimerRunning(FALSE);
+            }
+        }
+        else if(num==LAN_MSG_NUM){
+            // 语言功能监听
+            if (includes(msg, "LANGUAGE.EXEC") && includes(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
+                hasLanguage=TRUE;
+            }
+        }
+        else if(num==TEXT_MSG_NUM){
+            // 语言功能监听
+            if (includes(msg, "TEXT.READY")) { // 接收语言系统INIT回调，并启用语言功能
+                TEXT_READY=TRUE;
+            }
         }
     }
     dataserver(key query_id, string data){

@@ -189,6 +189,21 @@ TIMER.CLEAR
 TIMER.EXEC | TIMER.CLEAR | 1
 ```
 
+### 内存检测
+#### TIMER.MEMORY
+#### TIMER.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+TIMER.MEMORY
+TIMER.MEMORY.OUT
+// 回调：
+TIMER.EXEC | TIMER.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+TIMER MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示计时器菜单
 #### TIMER.MENU
 - 立即显示计时器菜单。

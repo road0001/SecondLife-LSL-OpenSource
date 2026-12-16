@@ -26,6 +26,11 @@ Author: JMRY
 Description: A better access permission control system, use link_message to operate permissions.
 
 ***更新记录***
+- 1.2 20261216
+    - 加入内存检测功能。
+    - 优化内存占用。
+    - 修复主人可以清空权限数据的bug。
+
 - 1.1.1 20261125
     - 加入修改权限时的提示文本。
 
@@ -168,208 +173,115 @@ TODO:
 string userInfo(key user){
     return "secondlife:///app/agent/"+(string)user+"/about";
 }
-// string userName(key user, integer type){
-//     string username=llGetUsername(user);
-//     string displayname=llGetDisplayName(user);
-//     if(type==1){
-//         return username;
-//     }else if(type==2){
-//         return displayname;
-//     }else{
-//         return displayname+" ("+username+")";
-//     }
-// }
-
-// string replace(string src, string target, string replacement) {
-//     return llReplaceSubString(src, target, replacement, 0);
-// }
-
-integer includes(string src, string target){
-    integer startPos = llSubStringIndex(src, target);
-    if(~startPos){
-        return TRUE;
-    }else{
-        return FALSE;
-    }
-}
-
-// string trim(string k){
-//     return llStringTrim(k, STRING_TRIM);
-// }
-
-list strSplit(string m, string sp){
-    list pl=llParseStringKeepNulls(m,[sp],[""]);
-    list temp=[];
-    integer i;
-    for(i=0; i<llGetListLength(pl); i++){
-        temp+=[llStringTrim(llList2String(pl, i), STRING_TRIM)];
-    }
-    return temp;
-}
-// string strJoin(list m, string sp){
-//     return llDumpList2String(m, sp);
-// }
-
-// string messageSplit="|";
-// list msg2List(string m){
-//     return strSplit(m, "|");
-// }
-// string list2Msg(list m){
-//     return strJoin(m, "|");
-// }
-
-// string dataSplit=";";
-// list data2List(string d){
-//     return strSplit(d, ";");
-// }
-// string list2Data(list d){
-//     return llDumpList2String(d, ";");
-// }
 
 /*
 授权操作的基础函数，不能直接调用，后面要判断权限
 */
-/*
-设置root
-root不能为空，state_entry时，如果为空，则自动添加owner为root
-*/
+
 list ownerList=[]; // 第0个元素始终为root，从1开始为owner
-integer setRootOwner(key user){
-    if(user==NULL_KEY){
-        user=llGetOwner();
-    }
-    if(llGetListLength(ownerList)==0){
-        ownerList+=[(string)user];
-    }else{
-        applyRLVExcepts(FALSE, llList2Key(ownerList, 0)); // 移除当前Root的RLV例外
-        integer oIndex=llListFindList(ownerList, [user]);
-        if(oIndex>0){ // 大于0表示该用户存在于owner列表，因此要先删掉，再加root，防止重复
-            addOwner(user, FALSE);
-        }
-        ownerList=llListReplaceList(ownerList, [(string)user], 0, 0);
-    }
-    return TRUE;
-}
-/*
-查找owner，-1为不存在，0为root，大于0为owner
-*/
-// integer findOwner(key user){
-//     return llListFindList(ownerList, [user]);
-// }
-/*
-添加owner，列表中用户唯一，因此root和owner互斥不能共存
-*/
-integer addOwner(key user, integer bool){
-    if(bool==TRUE){
-        integer oIndex=llListFindList(ownerList, [(string)user]);
-        if(!~oIndex){ // 未找到key时，插入并返回TRUE
-            addTrust(user, FALSE); // 添加主人时，移除信任和黑名单
-            addBlack(user, FALSE);
-            ownerList+=[(string)user];
-            return TRUE;
-        }else{ // 找到key时，返回FALSE，包括root
-            return FALSE;
-        }
-    }else{
-        integer oIndex=llListFindList(ownerList, [(string)user]);
-        if(oIndex<=0){ // 0不可以移除，-1未找到，都返回FALSE
-            return FALSE;
-        }else{
-            applyRLVExcepts(FALSE, llList2Key(ownerList, oIndex));
-            ownerList=llDeleteSubList(ownerList, oIndex, oIndex);
-            return TRUE;
-        }
-    }
-}
-// integer removeOwner(key user){
-//     integer oIndex=llListFindList(ownerList, [user]);
-//     if(oIndex<=0){ // 0不可以移除，-1未找到，都返回FALSE
-//         return FALSE;
-//     }else{
-//         applyRLVExcepts(FALSE, llList2Key(ownerList, oIndex));
-//         ownerList=llDeleteSubList(ownerList, oIndex, oIndex);
-//         return TRUE;
-//     }
-// }
-
-/*
-信任列表
-*/
 list trustList=[];
-// integer findTrust(key user){
-//     return llListFindList(trustList, [user]);
-// }
-integer addTrust(key user, integer bool){
-    if(bool==TRUE){
-        integer oIndex=llListFindList(ownerList, [(string)user]);
-        if(~oIndex){
-            return FALSE; // 已添加owner时，不能添加trust
-        }
-        integer tIndex=llListFindList(trustList, [(string)user]);
-        if(!~tIndex){ // 未找到key时，插入并返回TRUE
-            trustList+=[(string)user];
-            addBlack(user, FALSE); // 加入信任列表时，移除黑名单
-            return TRUE;
-        }else{ // 找到key时，返回FALSE
-            return FALSE;
-        }
-    }else{
-        integer tIndex=llListFindList(trustList, [(string)user]);
-        if(!~tIndex){
-            return FALSE;
-        }else{
-            trustList=llDeleteSubList(trustList, tIndex, tIndex);
-            return TRUE;
-        }
-    }
-}
-// integer removeTrust(key user){
-//     integer tIndex=llListFindList(trustList, [user]);
-//     if(!~tIndex){
-//         return FALSE;
-//     }else{
-//         trustList=llDeleteSubList(trustList, tIndex, tIndex);
-//         return TRUE;
-//     }
-// }
-
-/*
-黑名单
-*/
 list blackList=[];
-// integer findBlack(key user){
-//     return llListFindList(blackList, [user]);
-// }
-integer addBlack(key user, integer bool){
-    if(bool==TRUE){
-        integer bIndex=llListFindList(blackList, [(string)user]);
-        if(!~bIndex){ // 未找到key时，插入并返回TRUE
-            blackList+=[(string)user];
-            addOwner(user, FALSE); // 加入黑名单时，移除owner权限
-            addTrust(user, FALSE); // 加入黑名单时，移除信任权限
-            return TRUE;
-        }else{ // 找到key时，返回FALSE
-            return FALSE;
+integer addRelationship(string type, key user, integer bool){
+    /*
+    设置root
+    root不能为空，state_entry时，如果为空，则自动添加owner为root
+    */
+    if(type=="root"){
+        if(user==NULL_KEY){
+            user=llGetOwner();
         }
-    }else{
-        integer bIndex=llListFindList(blackList, [(string)user]);
-        if(!~bIndex){
-            return FALSE;
+        if(llGetListLength(ownerList)==0){
+            ownerList+=[(string)user];
         }else{
-            blackList=llDeleteSubList(blackList, bIndex, bIndex);
-            return TRUE;
+            applyRLVExcepts(FALSE, llList2Key(ownerList, 0)); // 移除当前Root的RLV例外
+            integer oIndex=llListFindList(ownerList, [user]);
+            if(oIndex>0){ // 大于0表示该用户存在于owner列表，因此要先删掉，再加root，防止重复
+                addRelationship("owner", user, FALSE);
+            }
+            ownerList=llListReplaceList(ownerList, [(string)user], 0, 0);
+        }
+        return TRUE;
+    }
+    /*
+    添加owner，列表中用户唯一，因此root和owner互斥不能共存
+    */
+    else if(type=="owner"){
+        if(bool==TRUE){
+            integer oIndex=llListFindList(ownerList, [(string)user]);
+            if(!~oIndex){ // 未找到key时，插入并返回TRUE
+                addRelationship("trust", user, FALSE); // 添加主人时，移除信任和黑名单
+                addRelationship("black", user, FALSE);
+                ownerList+=[(string)user];
+                return TRUE;
+            }else{ // 找到key时，返回FALSE，包括root
+                return FALSE;
+            }
+        }else{
+            integer oIndex=llListFindList(ownerList, [(string)user]);
+            if(oIndex<=0){ // 0不可以移除，-1未找到，都返回FALSE
+                return FALSE;
+            }else{
+                applyRLVExcepts(FALSE, llList2Key(ownerList, oIndex));
+                ownerList=llDeleteSubList(ownerList, oIndex, oIndex);
+                return TRUE;
+            }
         }
     }
+    /*
+    信任列表
+    */
+    else if(type=="trust"){
+        if(bool==TRUE){
+            integer oIndex=llListFindList(ownerList, [(string)user]);
+            if(~oIndex){
+                return FALSE; // 已添加owner时，不能添加trust
+            }
+            integer tIndex=llListFindList(trustList, [(string)user]);
+            if(!~tIndex){ // 未找到key时，插入并返回TRUE
+                trustList+=[(string)user];
+                addRelationship("black", user, FALSE); // 加入信任列表时，移除黑名单
+                return TRUE;
+            }else{ // 找到key时，返回FALSE
+                return FALSE;
+            }
+        }else{
+            integer tIndex=llListFindList(trustList, [(string)user]);
+            if(!~tIndex){
+                return FALSE;
+            }else{
+                trustList=llDeleteSubList(trustList, tIndex, tIndex);
+                return TRUE;
+            }
+        }
+    }
+    /*
+    黑名单
+    */
+    else if(type=="black"){
+        if(bool==TRUE){
+            integer bIndex=llListFindList(blackList, [(string)user]);
+            if(!~bIndex){ // 未找到key时，插入并返回TRUE
+                blackList+=[(string)user];
+                addRelationship("owner", user, FALSE); // 加入黑名单时，移除owner权限
+                addRelationship("trust", user, FALSE); // 加入黑名单时，移除信任权限
+                return TRUE;
+            }else{ // 找到key时，返回FALSE
+                return FALSE;
+            }
+        }else{
+            integer bIndex=llListFindList(blackList, [(string)user]);
+            if(!~bIndex){
+                return FALSE;
+            }else{
+                blackList=llDeleteSubList(blackList, bIndex, bIndex);
+                return TRUE;
+            }
+        }
+    }
+    else{
+        return -1;
+    }
 }
-// integer removeBlack(key user){
-//     integer bIndex=llListFindList(blackList, [user]);
-//     if(!~bIndex){
-//         return FALSE;
-//     }else{
-//         blackList=llDeleteSubList(blackList, bIndex, bIndex);
-//         return TRUE;
-//     }
-// }
 
 integer publicMode=TRUE;
 integer groupMode=FALSE;
@@ -427,7 +339,7 @@ integer setAccessMode(string type, integer bool){
             // llResetScript();
             if(llList2Key(ownerList, 0) != llGetOwner()){
                 ownerList=[llGetOwner()]+ownerList; // 先将自己加入到list首位，即更新root为自己，然后调用setRootOwner排查重复
-                setRootOwner(llGetOwner());
+                addRelationship("root", llGetOwner(), TRUE);
             }
             setAccessMode("autoLock", FALSE);
             notifyAccess();
@@ -449,88 +361,6 @@ integer setAccessMode(string type, integer bool){
         return -1;
     }
 }
-
-/*
-公开模式管理
-*/
-
-// integer setAccessMode("public", integer bool){
-//     if(bool==-1){
-//         if(publicMode==FALSE){
-//             bool=TRUE;
-//         }else{
-//             bool=FALSE;
-//         }
-//     }
-//     publicMode=bool;
-//     return bool;
-// }
-
-/*
-群组模式管理
-*/
-
-// integer setAccessMode("group", integer bool){
-//     if(bool==-1){
-//         if(groupMode==FALSE){
-//             bool=TRUE;
-//         }else{
-//             bool=FALSE;
-//         }
-//     }
-//     groupMode=bool;
-//     return bool;
-// }
-
-/*
-安全词系统和硬核模式
-*/
-
-// integer setAccessMode("hardcore", integer bool){
-//     if(bool==-1){
-//         if(hardcore==FALSE){
-//             bool=TRUE;
-//         }else{
-//             bool=FALSE;
-//         }
-//     }
-//     hardcore=bool;
-//     return bool;
-// }
-
-// integer setEscape(){
-//     if(hardcore==TRUE){
-//         return FALSE;
-//     }else{
-//         llMessageLinked(LINK_SET, ACCESS_MSG_NUM, "ACCESS.EXEC|ACCESS.RESET|1", NULL_KEY);
-//         llSleep(1); // 发出逃跑通知后，等待1秒，给予其他脚本充分处理时间
-//         // llResetScript();
-//         if(llList2Key(ownerList, 0) != llGetOwner()){
-//             ownerList=[llGetOwner()]+ownerList; // 先将自己加入到list首位，即更新root为自己，然后调用setRootOwner排查重复
-//             setRootOwner(llGetOwner());
-//         }
-//         setAccessMode("autoLock", FALSE);
-//         notifyAccess();
-//         return TRUE;
-//     }
-// }
-
-/*
-自动锁定系统
-*/
-
-// integer setAccessMode("autoLock", integer bool){
-//     if(bool==-1){
-//         if(autoLock==FALSE){
-//             bool=TRUE;
-//         }else{
-//             bool=FALSE;
-//         }
-//     }
-//     autoLock=bool;
-//     llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.LOCK|"+(string)autoLock, llList2Key(ownerList, 0)); // 发送RLV锁定指令，其锁定者为root
-//     return bool;
-// }
 
 /*
 RLV例外
@@ -572,12 +402,6 @@ applyRLVExcepts(integer bool, key user){
         }
     }
 }
-// removeRLVExcepts(key user){
-//     integer r;
-//     for(r=0; r<llGetListLength(rlvExcepts); r++){
-//         llOwnerSay("@"+llList2String(rlvExcepts, r)+":"+(string)user+"=rem");
-//     }
-// }
 
 /*
 获取授权状态
@@ -638,33 +462,6 @@ integer readAccessLine=0;
 string accessHeader="access_";
 string readAccessName="";
 string curAccessName="";
-// integer readAccessNotecards(string aname){
-//     readAccessLine=0;
-//     curAccessName=aname;
-//     readAccessName=accessHeader+aname;
-//     if (llGetInventoryType(readAccessName) == INVENTORY_NOTECARD) {
-//         llOwnerSay("Begin reading access settings: "+aname);
-//         readAccessQuery=llGetNotecardLine(readAccessName, readAccessLine); // 通过给readAccessQuery赋llGetNotecardLine的key，从而触发datasever事件
-//         // 后续功能交给下方datasever处理
-//         return TRUE;
-//     }else{
-//         notifyAccess(); // 文件不存在时，直接发送权限变更通知
-//         return FALSE;
-//     }
-// }
-
-// list getAccessNotecards(){
-//     list accessList=[];
-//     integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
-//     integer i;
-//     for (i=0; i<count; i++){
-//         string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
-//         if(llGetSubString(notecardName, 0, llStringLength(accessHeader)-1)==accessHeader){
-//             accessList+=[llGetSubString(notecardName, llStringLength(accessHeader), -1)];
-//         }
-//     }
-//     return accessList;
-// }
 
 /*
 权限菜单控制
@@ -727,7 +524,7 @@ showAccessMenu(string parent, key user){
             hardcoreBu="["+(string)hardcore+"]×Hardcore×"; // 只有root才能修改硬核模式
         }
         buttonList+=["OwnerList", "TrustList", "BlackList", "["+(string)publicMode+"]Public", "["+(string)groupMode+"]Group", hardcoreBu, "["+(string)globalExceptions+"]Exceptions"];
-        if(hardcore==FALSE){
+        if(userPerm==ACCESS_ROOT && hardcore==FALSE){
             buttonList+=["ClearAll"];
         }
     }
@@ -938,7 +735,7 @@ showAccessSubMenu(string menuType, string button, key user){
             }
         }
         else if(button=="Restore"){
-            setRootOwner(llGetOwner());
+            addRelationship("root", llGetOwner(), TRUE);
             notifyAccess();
             showAccessMenu(accessParentMenuName, user);
             return;
@@ -958,20 +755,12 @@ default{
     state_entry(){
         initConfig();
         if(llGetListLength(ownerList)==0){
-            setRootOwner(llGetOwner()); // 初始化时，设置玩家为root
+            addRelationship("root", llGetOwner(), TRUE); // 初始化时，设置玩家为root
         }
         setAccessMode("autoLock", autoLock);
         notifyAccess();
-        // if(curAccessName!="" && readAccessName!=""){
-        //     readAccessNotecards(readAccessName); // 读取记事卡应用权限
-        // }
     }
     changed(integer change){
-        // if(change & CHANGED_INVENTORY){
-        //     if(curAccessName!="" && readAccessName!=""){
-        //         readAccessNotecards(readAccessName);
-        //     }
-        // }
         if(change & CHANGED_OWNER){
             llLinksetDataDeleteFound(accessLinkHeader, ""); // 易手时，清空linksetdata数据
             llResetScript();
@@ -992,7 +781,7 @@ default{
             return;
         }
 
-        list msgList=strSplit(msg, "|");
+        list msgList=llParseStringKeepNulls(msg, ["|"], [""]);
         string msgHeader=llList2String(msgList, 0);
         list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
 
@@ -1012,14 +801,8 @@ default{
                 添加信任列表：ACCESS.ADD.TRUST | UUID
                 添加黑名单：ACCESS.ADD.BLACK | UUID
                 */
-                if(headerExt=="OWNER"){
-                    result=(string)addOwner((key)msg1, TRUE);
-                }
-                else if(headerExt=="TRUST"){
-                    result=(string)addTrust((key)msg1, TRUE);
-                }
-                else if(headerExt=="BLACK"){
-                    result=(string)addBlack((key)msg1, TRUE);
+                if(headerExt=="OWNER" || headerExt=="TRUST" || headerExt=="BLACK"){
+                    result=(string)addRelationship(llToLower(headerExt), (key)msg1, TRUE);
                 }
             }
             else if(headerSub=="REM" || headerSub=="REMOVE"){
@@ -1034,14 +817,8 @@ default{
                 ACCESS.REM.BLACK | UUID
                 ACCESS.REMOVE.BLACK | UUID
                 */
-                if(headerExt=="OWNER"){
-                    result=(string)addOwner((key)msg1, FALSE);
-                }
-                else if(headerExt=="TRUST"){
-                    result=(string)addTrust((key)msg1, FALSE);
-                }
-                else if(headerExt=="BLACK"){
-                    result=(string)addBlack((key)msg1, FALSE);
+                if(headerExt=="OWNER" || headerExt=="TRUST" || headerExt=="BLACK"){
+                    result=(string)addRelationship(llToLower(headerExt), (key)msg1, FALSE);
                 }
             }
             else if(headerSub=="GET"){
@@ -1142,11 +919,11 @@ default{
                 */
                 if(headerExt=="ROOT"){
                     if(headerExt2==""){
-                        result=(string)setRootOwner((key)msg1);
+                        result=(string)addRelationship("root", (key)msg1, TRUE);
                     }
                     else if(headerExt2=="KEEP"){
                         if(llList2Key(ownerList, 0) == NULL_KEY || llList2Key(ownerList, 0) == llGetOwner()){
-                            result=(string)setRootOwner((key)msg1);
+                            result=(string)addRelationship("root", (key)msg1, TRUE);
                         }
                     }
                 }
@@ -1221,6 +998,20 @@ default{
                     result=llDumpList2String(accessList, ";");
                 }
             }
+            else if(headerSub=="MEMORY"){
+                /*
+                获取内存占用信息
+                ACCESS.MEMORY
+                ACCESS.MEMORY.OUT
+                返回：
+                ACCESS.EXEC | ACCESS.MEMORY | 已用内存; 空闲内存; 可用内存
+                ACCESS MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+                */
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
             else if(headerSub=="MENU"){
                 /*
                 显示菜单
@@ -1260,34 +1051,32 @@ default{
                 key buUser=NULL_KEY;
                 if(accessActiveFlag=="SetRoot"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
-                    menuActiveFlag=setRootOwner(buUser);
+                    menuActiveFlag=addRelationship("root", buUser, TRUE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %2%.%%;Root;"+userInfo(buUser), user);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has set you as %2%.%%;"+userInfo(user)+";Root", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddOwner"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
-                    menuActiveFlag=addOwner(buUser, TRUE);
+                    menuActiveFlag=addRelationship("owner", buUser, TRUE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";OwnerList", user);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has added you to %2%.%%;"+userInfo(user)+";OwnerList", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddTrust"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
-                    menuActiveFlag=addTrust(buUser, TRUE);
+                    menuActiveFlag=addRelationship("trust", buUser, TRUE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";TrustList", user);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% has added you to %2%.%%;."+userInfo(user)+";TrustList", buUser);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="AddBlack"){
                     buUser=llList2Key(sensorUserList, ((integer)buIndex));
-                    menuActiveFlag=addBlack(buUser, TRUE);
+                    menuActiveFlag=addRelationship("black", buUser, TRUE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have added %1% to %2%.%%;"+userInfo(buUser)+";BlackList", user);
                     sensorUserList=[];
                 }
                 else if(accessActiveFlag=="RemoveOwner"){
-                    //key u=llList2Key(ownerList, (integer)buIndex); // Owner从1开始，第0个是root，因此不减1
-                    //removeOwner(u);
                     // owner只能删除自己，因此从ownerList中找到用户名并删除
                     integer u;
                     for(u=1; u<llGetListLength(ownerList); u++){
@@ -1295,19 +1084,19 @@ default{
                         // string name=userName(buUser,1);
                         string name=llGetUsername(buUser);
                         if(name==buName){
-                            menuActiveFlag=addOwner(buUser, FALSE);
+                            menuActiveFlag=addRelationship("owner", buUser, FALSE);
                         }
                     }
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";OwnerList", user);
                 }
                 else if(accessActiveFlag=="RemoveTrust"){
                     buUser=llList2Key(trustList, ((integer)buIndex)-1);
-                    menuActiveFlag=addTrust(buUser, FALSE);
+                    menuActiveFlag=addRelationship("trust", buUser, FALSE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";TrustList", user);
                 }
                 else if(accessActiveFlag=="RemoveBlack"){
                     buUser=llList2Key(blackList, ((integer)buIndex)-1);
-                    menuActiveFlag=addBlack(buUser, FALSE);
+                    menuActiveFlag=addRelationship("black", buUser, FALSE);
                     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|You have removed %1% from %2%.%%;"+userInfo(buUser)+";BlackList", user);
                 }
                 showAccessMenu(accessParentMenuName, user);
@@ -1340,7 +1129,7 @@ default{
                 }
             }
         }
-        else if (headerMain == "RLV" && includes(msgHeader, "EXEC") && (includes(msgHeader, "CLEAR") || includes(msgHeader, "APPLY.ALL"))) {
+        else if (headerMain == "RLV" && ~llSubStringIndex(msgHeader, "EXEC") && (~llSubStringIndex(msgHeader, "CLEAR") || ~llSubStringIndex(msgHeader, "APPLY.ALL"))) {
             applyRLVExcepts(TRUE, NULL_KEY);
         }
         // llSleep(0.01);
@@ -1394,30 +1183,30 @@ default{
                     if(data!="" && llGetSubString(data,0,0)!="#"){
                         list accStrSp=llParseStringKeepNulls(data, ["="], []);
                         string accName=llList2String(accStrSp,0);
-                        list accData=strSplit(llList2String(accStrSp,1), ";");
+                        list accData=llParseStringKeepNulls(llList2String(accStrSp,1), [";"], [""]);
 
                         if(accName=="root"){
                             // 当库存发生变化时，会读取access文件。为了防止修改其他数据影响rootOwner，因此只有在脚本重置后，root为玩家自己时，才应用此项
                             if(llList2Key(ownerList, 0) == NULL_KEY || llList2Key(ownerList, 0) == llGetOwner()){
-                                setRootOwner(llList2Key(accData, 0));
+                                addRelationship("root", llList2Key(accData, 0), TRUE);
                             }
                         }
                         else if(accName=="owner"){
                             integer i;
                             for(i=0; i<llGetListLength(accData); i++){
-                                addOwner(llList2Key(accData, i), TRUE);
+                                addRelationship("owner", llList2Key(accData, i), TRUE);
                             }
                         }
                         else if(accName=="trust"){
                             integer i;
                             for(i=0; i<llGetListLength(accData); i++){
-                                addTrust(llList2Key(accData, i), TRUE);
+                                addRelationship("trust", llList2Key(accData, i), TRUE);
                             }
                         }
                         else if(accName=="black"){
                             integer i;
                             for(i=0; i<llGetListLength(accData); i++){
-                                addBlack(llList2Key(accData, i), TRUE);
+                                addRelationship("black", llList2Key(accData, i), TRUE);
                             }
                         }
                         else if(accName=="public"){

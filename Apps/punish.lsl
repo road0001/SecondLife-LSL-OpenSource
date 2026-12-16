@@ -42,6 +42,9 @@ Description: A punish system for restraint items.
 Require: menu, rlv (optional), language (optional), ProjectArousal (optional)
 
 ***更新记录***
+- 1.0.3 20261216
+	- 加入内存检测功能。
+
 - 1.0.2 20261202
 	- 修复敏感词填空时，所有文本都会触发的bug。
 
@@ -834,6 +837,20 @@ default{
 					}
 				}
 			}
+			/*
+            获取内存占用信息
+            PUNISH.MEMORY
+            PUNISH.MEMORY.OUT
+            返回：
+            PUNISH.EXEC | PUNISH.MEMORY | 已用内存; 空闲内存; 可用内存
+            PUNISH MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
 			else if(headerSub=="MENU"){
 				/*
 				显示菜单

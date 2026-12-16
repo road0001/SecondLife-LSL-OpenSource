@@ -10,6 +10,27 @@
 - 为了方便阅读，下面的遥控指令和回调中的分隔符【|】、【;】、【&&】两边都添加了空格，实际执行时并不会添加此空格。
 	- 虽然遥控系统能自动处理分割符两边的空格，但仍然不建议在拼接时加空格。
 
+### 内存检测
+#### REMOTE.MEMORY
+#### REMOTE.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+REMOTE.MEMORY
+REMOTE.MEMORY.OUT
+// 回调：
+REMOTE.EXEC | REMOTE.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+REMOTE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
+### 打开菜单
+#### REMOTE.MENU
+```lsl
+REMOTE.MENU | Parent
+```
+
 ## 本地和频道聊天指令
 - 通过本地聊天说话、指定频道（如/1）等方式，实现相关功能。
 
@@ -103,4 +124,21 @@ REMOTE.FEATURE | 1005 | LEASH.TO | UUID
 REMOTE.DISCONNECT
 // 接收端回调：
 REMOTE.DISCONNECTED
+```
+
+## RLV写入配置
+- RLV附加指令（RLVATT_LISTEN_CHANNEL）频道为131795。
+- 由RLV Attach或其他脚本写入配置。
+- 源物品使用RLV Attach功能附加道具，并向RLV附加指令频道发送消息（llRegionSayTo）。
+- 配置写入成功后，自动与源物品连接。
+```lsl
+// 源物品发送：
+// 物品名.SEND || CONFIG || 目标玩家UUID || 功能名1 || 功能指令ID1 || 消息头1 | 数据1-1 | 数据1-2 | ... || 功能名2 || 功能指令ID2 || 消息头2 | 数据2-1 | 数据2-2 | ... || ...
+OBJECT_NAME.SEND || CONFIG || TARGET_UUID || INTERFACE_NAME_1 || MSG_NUM_1 || MSG_CONTENT_1_HEADER | MSG || INTERFACE_NAME_2 || MSG_NUM_2 || MSG_CONTENT_2_HEADER | MSG || ...
+// 上述指令只允许初次写入。若需要强制写入，则：
+// 物品名.SEND.FORCE || CONFIG || 目标玩家UUID || 功能名1 || 功能指令ID1 || 消息头1 | 数据1-1 | 数据1-2 | ... || 功能名2 || 功能指令ID2 || 消息头2 | 数据2-1 | 数据2-2 | ... || ...
+OBJECT_NAME.SEND.FORCE || CONFIG || TARGET_UUID || INTERFACE_NAME_1 || MSG_NUM_1 || MSG_CONTENT_1_HEADER | MSG || INTERFACE_NAME_2 || MSG_NUM_2 || MSG_CONTENT_2_HEADER | MSG || ...
+// 目标物品回复：
+// 目标物品名.REPLY || CONFIG || 目标玩家UUID || 主人1; 主人2; ...
+TARGET_OBJECT_NAME.REPLY || CONFIG || TARGET_UUID || OWNER1; OWNER2; ...
 ```

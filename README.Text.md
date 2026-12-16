@@ -84,3 +84,18 @@ TEXT.EXEC | TEXT.GET.COLOR | 1.0
 TEXT.REM | Name
 TEXT.REMOVE | Name
 ```
+
+### 内存检测
+#### TEXT.MEMORY
+#### TEXT.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+TEXT.MEMORY
+TEXT.MEMORY.OUT
+// 回调：
+TEXT.EXEC | TEXT.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+TEXT MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```

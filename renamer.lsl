@@ -22,6 +22,12 @@ Author: JMRY
 Description: A better RLV Renamer management system, use link_message to operate Renamer restraints.
 
 ***更新记录***
+- 1.2 20261216
+    - 加入内存检测功能。
+    - 加入功能开关的提示文本。
+    - 优化代码结构和内存占用。
+    - 修复一些bugs。
+
 - 1.1.15 20261102
     - 修复声音使用UUID时无法播放的bug。
 
@@ -134,18 +140,6 @@ TODO:
 string userInfo(key user){
     return "secondlife:///app/agent/"+(string)user+"/inspect";
 }
-string replace(string src, string target, string replacement) {
-    return llReplaceSubString(src, target, replacement, 0);
-}
-
-integer includes(string src, string target){
-    integer startPos = llSubStringIndex(src, target);
-    if(~startPos){
-        return TRUE;
-    }else{
-        return FALSE;
-    }
-}
 
 list strSplit(string m, string sp){
     list pl=llParseStringKeepNulls(m,[sp],[""]);
@@ -156,55 +150,21 @@ list strSplit(string m, string sp){
     }
     return temp;
 }
-// string strJoin(list m, string sp){
-//     return llDumpList2String(m, sp);
-// }
-
-// // string bundleSplit="&&";
-// list bundle2List(string b){
-//     return strSplit(b, "&&");
-// }
-// string list2Bundle(list b){
-//     return strJoin(b, "&&");
-// }
-
-// // string messageSplit="|";
-// list msg2List(string m){
-//     return strSplit(m, "|");
-// }
-// string list2Msg(list m){
-//     return strJoin(m, "|");
-// }
-
-// // string mdataSplit=";";
-// list data2List(string d){
-//     return strSplit(d, ";");
-// }
-// list rlvData2List(string d){
-//     return strSplit(d, ",");
-// }
-string list2Data(list d){
-    return llDumpList2String(d, ";");
-}
-// string list2RLVData(list d){
-//     return strJoin(d, ",");
-// }
 
 /*
 设置RLV，参数：RLV指令，RLV值
 */
 integer RLVRS=-1812221819; // default relay channel
 integer RLV_MODE=0; // 0： wear mode；1：rez mode say；2：rez mode whisper；3：rez mode shout；else：rez mode regionSayTo
-integer rlvWorldListenHandle;
 key VICTIM_UUID=NULL_KEY;
 
 integer executeRLV(string rlv){
-    llListenRemove(rlvWorldListenHandle);
+    rlv="@"+llReplaceSubString(rlv, "@", "", 0); // 去除@开头
     if(RLV_MODE==0){
         llOwnerSay(rlv);
     }else{
         string rlvCmdName="RENAMER_EXECUTE_" + llGetObjectName();
-        list rlvExecList =[rlvCmdName, VICTIM_UUID, replace(rlv,",","|")];
+        list rlvExecList =[rlvCmdName, VICTIM_UUID, llReplaceSubString(rlv,",","|",0)];
         string rlvExecStr=llDumpList2String(rlvExecList, ",");
         if(RLV_MODE==1){
             llSay(RLVRS,rlvExecStr);
@@ -215,71 +175,8 @@ integer executeRLV(string rlv){
         }else{
             llRegionSay(RLVRS,rlvExecStr);
         }
-        rlvWorldListenHandle=llListen(RLVRS, "", NULL_KEY, "");
     }
     return RLV_MODE;
-}
-
-list rlvListKeyVal=[];
-// list rlvListKey=[];
-// list rlvListVal=[];
-integer rlvChannel;
-integer rlvListenHandle;
-integer setRLV(string k, string v){
-    if(k=="clear" && v==""){
-        rlvListKeyVal=[];
-        executeRLV("@clear");
-        return TRUE;
-    }
-    rlvChannel=(integer)v;
-    integer kIndex=llListFindList(rlvListKeyVal, [k]);
-    if(!~kIndex && (v!="y" || v!="rem") && rlvChannel==0){ // ~var表示该变量!=-1，此处判断代表此key不存在，向后插入
-        rlvListKeyVal+=[k,v];
-    }else if(v=="y" || v=="rem" || rlvChannel!=0){ // v表示RLV生效状态，为y或rem时表示解除，因此从list中删除
-        rlvListKeyVal=llDeleteSubList(rlvListKeyVal, kIndex, kIndex+1);
-    }else{ // >=0代表此key存在，则不修改key，直接替换val值
-        rlvListKeyVal=llListReplaceList(rlvListKeyVal,[v],kIndex+1,kIndex+1);
-    }
-    if(llGetSubString(k,0,0)!="_"){ // 以_开头的key作为标识符，不执行，例如：_LightBlind
-        executeRLV("@"+k+"="+v);
-    }
-    llListenRemove(rlvListenHandle);
-    llSetTimerEvent(0);
-    if(v!="0"){
-        rlvListenHandle=llListen(rlvChannel, "", currentUser, "");
-    }
-    llSetTimerEvent(60);
-    return TRUE;
-}
-
-/*
-执行RLV限制。在重新登录、穿戴时触发。按照每10条执行一次的方式执行。
-*/
-integer runRLV(){
-    if(llGetListLength(rlvListKeyVal)<=0){
-        return FALSE;
-    }
-    list rlvList=[];
-    integer i=0;
-    integer j=0;
-    integer count=llGetListLength(rlvListKeyVal);
-    for(i=0; i<count; i+=2){
-        string rkey=llList2String(rlvListKeyVal,i);
-        string rval=llList2String(rlvListKeyVal,i+1);
-        string rlv=rkey+"="+rval;
-        if(llStringLength(rlv)>36){ // rlv指令超过36个字母时，防止超长，直接输出，跳过队列；RLV扩展指令跳过队列直接执行
-            executeRLV("@"+rlv);
-        }else{
-            rlvList+=[rlv];
-            j++;
-        }
-        if(j%10==0 || i==count-2){ // j仅在插入list时+1。每记录10条，输出一次并清空list。最后一次循环将剩余部分全部输出。
-            // 每10条或i等于总长-1时，输出rlv信息，并清空list
-            executeRLV("@"+llDumpList2String(rlvList,","));
-            rlvList=[];
-        }
-    }
-    return TRUE;
 }
 
 integer isLocked=FALSE;
@@ -298,12 +195,12 @@ integer setLock(integer bool, key user){
         lockUser=NULL_KEY;
         if(lockRLVConnect==TRUE){ // 锁和Renamer联动时，解锁清空所有限制，但保留Renamer状态
             curRenamerBool=renamerBool;
-            renamerEnabled(FALSE, NULL_KEY);
+            renamerEnabled(FALSE);
         }
     }else{
         lockUser=user;
         if(lockRLVConnect==TRUE){ // 锁和RLV联动时，锁定即应用之前的Renamer
-            renamerEnabled(curRenamerBool, lockUser);
+            renamerEnabled(curRenamerBool);
         }
     }
     isLocked=bool;
@@ -317,10 +214,11 @@ integer renamerChannel;
 integer renamerListenHandle;
 integer renamerNotifyListenHandle;
 integer renamerStatusListenHandle;
+
 integer renamerBool;
 integer renamerOverlap=FALSE;
 integer renamerPrimary=FALSE;
-integer renamerEnabled(integer bool, key user){
+integer renamerEnabled(integer bool){
     if(bool==-1){
         if(renamerBool==FALSE){
             bool=TRUE;
@@ -333,21 +231,20 @@ integer renamerEnabled(integer bool, key user){
         renamerListenHandle=llListen(renamerChannel, "", NULL_KEY, "");
         renamerNotifyListenHandle=llListen(renamerChannel+1, "", NULL_KEY, "");
         renamerStatusListenHandle=llListen(renamerChannel+2, "", NULL_KEY, "");
-        setRLV("redirchat:"+(string)renamerChannel,"add");
-        setRLV("rediremote:"+(string)renamerChannel,"add");
-        setRLV("notify:"+(string)(renamerChannel+1)+";redir","add");
-        setRLV("emote","add");
+        executeRLV("redirchat:"+(string)renamerChannel+"=add");
+        executeRLV("rediremote:"+(string)renamerChannel+"=add");
+        executeRLV("notify:"+(string)(renamerChannel+1)+";redir=add");
+        executeRLV("emote=add");
     }else{
-        setRLV("redirchat:"+(string)renamerChannel,"rem");
-        setRLV("rediremote:"+(string)renamerChannel,"rem");
-        setRLV("notify:"+(string)(renamerChannel+1)+";redir","rem");
-        setRLV("emote","rem");
+        executeRLV("redirchat:"+(string)renamerChannel+"=rem");
+        executeRLV("rediremote:"+(string)renamerChannel+"=rem");
+        executeRLV("notify:"+(string)(renamerChannel+1)+";redir=rem");
+        executeRLV("emote=rem");
         llListenRemove(renamerListenHandle);
         llListenRemove(renamerNotifyListenHandle);
         llListenRemove(renamerStatusListenHandle);
     }
     renamerBool=bool;
-    // llOwnerSay("@getstatus:redir="+(string)(renamerChannel+2));
     return bool;
 }
 
@@ -375,7 +272,7 @@ integer renamerSay(string name, string msg, integer type) {
     }
     string omsg=msg;
     // Renamer voice
-    if(renamerVoice!="" && !includes(omsg, "/me")){
+    if(renamerVoice!="" && !~llSubStringIndex(omsg, "/me")){
         list voiceList=strSplit(renamerVoice, ",");
         integer rand = (integer)llFrand(llGetListLength(voiceList));
         string voiceName=llList2String(voiceList, rand);
@@ -427,7 +324,7 @@ integer renamerSay(string name, string msg, integer type) {
     else if(renamerConfusion=="Muffle"){
         renamerConfusionProb=1.00;
     }
-    if(includes(msg, "/me")){
+    if(~llSubStringIndex(msg, "/me")){
         renamerConfusionProb=0; // /me表情不混淆
     }
     if(renamerConfusionProb>0.0 && renamerConfusionProb<1.0){
@@ -437,7 +334,7 @@ integer renamerSay(string name, string msg, integer type) {
             float cProb=llFrand(1);
             if(cProb < renamerConfusionProb){
                 string cur=llGetSubString(msg, i, i);
-                if(!includes(confusionWhitelist, cur)){
+                if(!~llSubStringIndex(confusionWhitelist, cur)){
                     integer curi=llOrd(cur, 0);
                     integer isReplaced=FALSE;
                     if(cur!=" "){
@@ -534,99 +431,66 @@ RLV菜单控制
 string renamerMenuText="Renamer";
 string renamerMenuName="RLVRenamerMenu";
 string curRenamerSubMenu="";
-showRenamerMenu(string parent, key user){
-    curRenamerSubMenu=parent;
-    // list renamerMenuList=[
-    //     "MENU.REG.OPEN",
-    //     renamerMenuName,
-    //     "This is Renamer menu.\nCurrent name: %1%%%;"+renamerName,
-    //     list2Data([
-    //         "["+(string)renamerBool+"]Enabled",
-    //         "SetName",
-    //         renamerVoiceMenuText
-    //     ]),
-    //     parent
-    // ];
-    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+renamerMenuName+"|"+"This is Renamer menu.\nCurrent name: %1%%%;"+renamerName+"|"+list2Data(["["+(string)curRenamerBool+"]Enabled", "SetName", renamerConfusionMenuText, renamerVoiceMenuText])+"|"+parent, user);
-    // llMessageLinked(LINK_SET, MENU_MSG_NUM, list2Msg(renamerMenuList), user);
-}
-
-string renamerVoiceMenuText="Voice";
-string renamerVoiceMenuName="RLVRenamerVoiceMenu";
-showRenamerVoiceMenu(string parent, key user){
-    curRenamerSubMenu=parent;
-
-    list invVoiceList=[];
-    integer count = llGetInventoryNumber(INVENTORY_SOUND);
-    integer i;
-    for (i=0; i<count; i++){
-        invVoiceList+=[llGetInventoryName(INVENTORY_SOUND, i)];
-    }
-
-    string mText="This is Renamer voice menu.\nCurrent voice: %1%, volume: %2%.%%;";
-    if(renamerVoice==""){ // None
-        mText+="None"+";"+(string)renamerVolume;
-    }else if(includes(renamerVoice, ",")){ // multiple voices using , separate
-        mText+="Multiple random"+";"+(string)renamerVolume;
-    }else if(llStringLength((key)renamerVoice)>=36){ // uuid and too long voice
-        mText+="Too long"+";"+(string)renamerVolume;
-    }else{
-        mText+=renamerVoice+";"+(string)renamerVolume;
-    }
-
-    // list renamerVoiceMenuList=[
-    //     "MENU.REG.OPEN",
-    //     renamerVoiceMenuName,
-    //     mText,
-    //     list2Data([
-    //         "None",
-    //         "Volume",
-    //         "Input"
-    //     ]+invVoiceList),
-    //     parent
-    // ];
-    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+renamerVoiceMenuName+"|"+mText+"|"+list2Data(["None", "Volume", "Random", "Input"]+invVoiceList)+"|"+parent, user);
-    // llMessageLinked(LINK_SET, MENU_MSG_NUM, list2Msg(renamerVoiceMenuList), user);
-}
-
 integer allowHive=FALSE;
-string renamerConfusionMenuText="Confusion";
-string renamerConfusionMenuName="RLVRenamerConfusionMenu";
-showRenamerConfusionMenu(string parent, key user){
+showRenamerMenu(string type, string parent, key user){
     curRenamerSubMenu=parent;
-    string mText="This is Renamer confusion menu.\nCurrent confusion: %1%.%%;"+renamerConfusion;
-    list menuItems=[
-        "["+(string)(renamerConfusion=="None")+"]None", 
-        "["+(string)(renamerConfusion=="Loose")+"]Loose", 
-        "["+(string)(renamerConfusion=="Middle")+"]Middle", 
-
-        "["+(string)(renamerConfusion=="Strict")+"]Strict", 
-        "["+(string)(renamerConfusion=="Muffle")+"]Muffle",
-        "["+(string)(renamerConfusionOOC==TRUE)+"]OOC",
-
-        "["+(string)(renamerType==TRUE)+"]Whisper",
-        "ConfusionWords",
-        "ConfusionOthers",
-
-        "MuffleText"
-    ];
-    if(allowHive==TRUE){
-        menuItems+=[
-            "["+(string)(renamerHive==TRUE)+"]Hive",
-            "HiveChannel"
+    string menuText;
+    list menuList;
+    if(type=="Main"){
+        menuText="This is Renamer menu.\nCurrent name: %1%%%;\\NL"+renamerName;
+        menuList=[
+            "["+(string)curRenamerBool+"]Enabled", "SetName", "Confusion", 
+            "Voice"
         ];
+        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+renamerMenuName+"|"+menuText+"|"+llDumpList2String(menuList, ";")+"|"+parent, user);
     }
-    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+renamerConfusionMenuName+"|"+mText+"|"+list2Data(menuItems)+"|"+parent, user);
-}
+    else if(type=="Voice"){
+        menuText="This is Renamer voice menu.\nCurrent voice: %1%, volume: %2%.%%;";
+        if(renamerVoice==""){ // None
+            menuText+="None"+";"+(string)renamerVolume;
+        }else if(~llSubStringIndex(renamerVoice, ",")){ // multiple voices using , separate
+            menuText+="Multiple random"+";"+(string)renamerVolume;
+        }else if(llStringLength((key)renamerVoice)>=36){ // uuid and too long voice
+            menuText+="Too long"+";"+(string)renamerVolume;
+        }else{
+            menuText+=renamerVoice+";"+(string)renamerVolume;
+        }
 
-
-
-float switchRenamerVolume(){
-    renamerVolume+=0.1;
-    if(renamerVolume>=1.1){
-        renamerVolume=0;
+        menuList=[
+            "None", "Volume", "Random", 
+            "Input"
+        ];
+        integer i;
+        for (i=0; i<llGetInventoryNumber(INVENTORY_SOUND); i++){
+            menuList+=[llGetInventoryName(INVENTORY_SOUND, i)];
+        }
+        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|RLVRenamerVoiceMenu|"+menuText+"|"+llDumpList2String(menuList, ";")+"|"+parent, user);
     }
-    return renamerVolume;
+    else if(type=="Confusion"){
+        menuText="This is Renamer confusion menu.\nCurrent confusion: %1%.%%;"+renamerConfusion;
+        menuList=[
+            "["+(string)(renamerConfusion=="None")+"]None", 
+            "["+(string)(renamerConfusion=="Loose")+"]Loose", 
+            "["+(string)(renamerConfusion=="Middle")+"]Middle", 
+
+            "["+(string)(renamerConfusion=="Strict")+"]Strict", 
+            "["+(string)(renamerConfusion=="Muffle")+"]Muffle",
+            "["+(string)(renamerConfusionOOC==TRUE)+"]OOC",
+
+            "["+(string)(renamerType==TRUE)+"]Whisper",
+            "ConfusionWords",
+            "ConfusionOthers",
+
+            "MuffleText"
+        ];
+        if(allowHive==TRUE){
+            menuList+=[
+                "["+(string)(renamerHive==TRUE)+"]Hive",
+                "HiveChannel"
+            ];
+        }
+        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|RLVRenamerConfusionMenu|"+menuText+"|"+llDumpList2String(menuList, ";")+"|"+parent, user);
+    }
 }
 
 integer MENU_MSG_NUM=1000;
@@ -639,12 +503,13 @@ default{
     state_entry(){
         initConfig();
         if(llGetAttached()){
+            VICTIM_UUID=llGetOwner();
             RLV_MODE=0;
         }else{
             RLV_MODE=1;
         }
         curRenamerBool=renamerBool;
-        renamerEnabled(renamerBool, NULL_KEY);
+        renamerEnabled(renamerBool);
     }
     changed(integer change){
         if(change & CHANGED_OWNER){
@@ -656,8 +521,8 @@ default{
             if (avatar != NULL_KEY){
                 RLV_MODE=1;
                 VICTIM_UUID=avatar;
-                renamerEnabled(curRenamerBool, VICTIM_UUID);
-                runRLV();
+                renamerEnabled(curRenamerBool);
+                // runRLV();
             }else{
                 executeRLV("@clear");
                 VICTIM_UUID=NULL_KEY;
@@ -665,13 +530,7 @@ default{
         }
     }
     listen(integer channel, string name, key user, string message){
-        if(channel==rlvChannel){ // 监听RLV返回数据并发送消息
-            list msgList=["RENAMER.EXEC","CALLBACK",message];
-            llMessageLinked(LINK_SET, RENAMER_MSG_NUM, llDumpList2String(msgList, "|"), user);
-            llListenRemove(rlvListenHandle);
-            llSetTimerEvent(0);
-        }
-        else if(channel==renamerChannel){
+        if(channel==renamerChannel){
             if(llGetOwnerKey(user) == llGetOwner() || llGetOwnerKey(user) == VICTIM_UUID){
                 renamerSay(renamerName, message, renamerType);
             }
@@ -684,14 +543,14 @@ default{
         }
         // Renamer notify
         else if(channel==renamerChannel+1){
-            if(includes(message, "redirchat") || includes(message, "rediremote")){
-                if(includes(message, (string)renamerChannel)){ // 检测到自己的频道，根据优先级处理
+            if(~llSubStringIndex(message, "redirchat") || ~llSubStringIndex(message, "rediremote")){
+                if(~llSubStringIndex(message, (string)renamerChannel)){ // 检测到自己的频道，根据优先级处理
                     if(renamerPrimary>=TRUE){ // 优先模式时，视为高优先级，主动恢复Overlap。否则视为低优先级，不主动恢复Overlap（如果其他道具未发出rem，可能会无法恢复，重新开关Renamer可重置）
                         renamerOverlap=FALSE;
                     }
-                }else if(includes(message, "add")){ // 检测到add，禁用Renamer
+                }else if(~llSubStringIndex(message, "add")){ // 检测到add，禁用Renamer
                     renamerOverlap=TRUE;
-                }else if(includes(message, "rem")){ // 检测到rem，启用Renamer
+                }else if(~llSubStringIndex(message, "rem")){ // 检测到rem，启用Renamer
                     renamerOverlap=FALSE;
                 }
             }
@@ -699,23 +558,18 @@ default{
         // get status
         else if(channel==renamerChannel+2){
             llOwnerSay("STATUS: "+message);
-            if(includes(message, "redirchat") || includes(message, "rediremote")){
+            if(~llSubStringIndex(message, "redirchat") || ~llSubStringIndex(message, "rediremote")){
                 renamerOverlap=TRUE;
             }else{
                 renamerOverlap=FALSE;
             }
         }
     }
-
-    timer(){ // 超时关闭RLV监听并重置
-        llListenRemove(rlvListenHandle);
-        llSetTimerEvent(0);
-    }
-
     attach(key user) {
         RLV_MODE=0;
         if(user!=NULL_KEY){
-            runRLV();
+            VICTIM_UUID=user;
+            renamerEnabled(curRenamerBool);
         }else{
             executeRLV("@redirchat:"+(string)renamerChannel+"=rem"); // 脱下时，重复声明redirchat等rem，让其他脚本的Renamer恢复运行
             executeRLV("@rediremote:"+(string)renamerChannel+"=rem");
@@ -728,17 +582,17 @@ default{
         integer attached=llGetAttached();
         if(attached>0){
             RLV_MODE=0;
-            runRLV();
         }else{
             RLV_MODE=1;
         }
     }
     object_rez(key user){
         RLV_MODE=1;
+        VICTIM_UUID=NULL_KEY;
     }
     touch_start(integer num_detected){
 		if(standalone==TRUE){
-			showRenamerMenu("", llDetectedKey(0));
+			showRenamerMenu("Main", "", llDetectedKey(0));
 		}
 	}
     link_message(integer sender_num, integer num, string msg, key user){
@@ -747,408 +601,403 @@ default{
         }
 
         currentUser=user;
-        list msgList=strSplit(msg, "&&");
-        list resultList=[];
-        integer msgCount=llGetListLength(msgList);
-        integer mi;
-        for(mi=0; mi<msgCount; mi++){
-            string str=llList2String(msgList, mi);
-            if (llGetSubString(str, 0, 7) == "RENAMER." && !includes(str, "EXEC")) {
-                list renamerMsgList=strSplit(str, "|");
-                string renamerMsgStr=llList2String(renamerMsgList, 0);
-                list renamerMsgGroup=llParseStringKeepNulls(renamerMsgStr, ["."], [""]);
+        list renamerMsgList=strSplit(msg, "|");
+        string renamerMsgStr=llList2String(renamerMsgList, 0);
+        list renamerMsgGroup=llParseStringKeepNulls(renamerMsgStr, ["."], [""]);
 
-                string renamerMsg=llList2String(renamerMsgGroup, 0);
-                string renamerMsgSub=llList2String(renamerMsgGroup, 1);
-                string renamerMsgExt=llList2String(renamerMsgGroup, 2);
+        string renamerMsg=llList2String(renamerMsgGroup, 0);
+        string renamerMsgSub=llList2String(renamerMsgGroup, 1);
+        string renamerMsgExt=llList2String(renamerMsgGroup, 2);
 
-                string renamerMsgData=llList2String(renamerMsgList, 1);
-                list renamerMsgDataList=strSplit(renamerMsgData, ";");
-                
-                string renamerMsgEnabled=llList2String(renamerMsgDataList, 0);
-                string renamerMsgName=llList2String(renamerMsgDataList, 1);
-                string renamerMsgConfusion=llList2String(renamerMsgDataList, 2);
-                string renamerMsgVoice=llList2String(renamerMsgDataList, 3);
-                string renamerMsgHive=llList2String(renamerMsgDataList, 4);
+        if(renamerMsg=="RENAMER" && renamerMsgSub!="EXEC"){
+            string renamerMsgData=llList2String(renamerMsgList, 1);
+            list renamerMsgDataList=strSplit(renamerMsgData, ";");
+            
+            string renamerMsgEnabled=llList2String(renamerMsgDataList, 0);
+            string renamerMsgName=llList2String(renamerMsgDataList, 1);
+            string renamerMsgConfusion=llList2String(renamerMsgDataList, 2);
+            string renamerMsgVoice=llList2String(renamerMsgDataList, 3);
+            string renamerMsgHive=llList2String(renamerMsgDataList, 4);
 
-                string result="";
-                if(renamerMsgSub=="SET"){
-                    /*
-                    重命名器
-                    RENAMER.SET | 1; Name; Confusion; Voice; Hive
-                    RENAMER.SET | 0
-                    返回：
-                    RENAMER.EXEC | RENAMER.SET | 1; name; confusion; voice // 1=启用，0=关闭
-                    */
-                    if(renamerMsgExt==""){
-                        if(renamerMsgEnabled!=""){
-                            renamerEnabled((integer)renamerMsgData,user);
-                        }
-                        if(renamerMsgName!=""){
-                            renamerName=renamerMsgName;
-                        }
-                        if(renamerMsgConfusion!=""){
-                            renamerConfusion=renamerMsgConfusion;
-                        }
-                        if(renamerMsgVoice!=""){
-                            renamerVoice=renamerMsgVoice;
-                        }
-                        if(renamerMsgHive!=""){
-                            renamerHive=(integer)renamerMsgHive;
-                        }
-                        renamerEnabled(renamerBool, NULL_KEY);
-                        curRenamerBool=renamerBool;
-                        result=list2Data([renamerBool, renamerName, renamerConfusion, renamerVoice, renamerHive]);
+            string result="";
+            if(renamerMsgSub=="SET"){
+                /*
+                重命名器
+                RENAMER.SET | 1; Name; Confusion; Voice; Hive
+                RENAMER.SET | 0
+                返回：
+                RENAMER.EXEC | RENAMER.SET | 1; name; confusion; voice // 1=启用，0=关闭
+                */
+                if(renamerMsgExt==""){
+                    if(renamerMsgEnabled!=""){
+                        renamerEnabled((integer)renamerMsgData);
                     }
-                    /*
-                    重命名器混淆-英文
-                    RENAMER.SET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
-                    重命名器混淆-中文
-                    RENAMER.SET.CONFUSION | CN | Conf1; Conf2; Conf3; ...
-                    返回：
-                    RENAMER.EXEC | RENAMER.SET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
-                    */
-                    else if(renamerMsgExt=="CONFUSION"){
-                        if(renamerMsgData=="EN"){
-                            confusionReplaceEn=strSplit(llList2String(renamerMsgList, 2), ";");
-                            result=renamerMsgData+"|"+llDumpList2String(confusionReplaceEn, ";");
-                        }
-                        else if(renamerMsgData=="CN"){
-                            confusionReplaceCn=strSplit(llList2String(renamerMsgList, 2), ";");
-                            result=renamerMsgData+"|"+llDumpList2String(confusionReplaceCn, ";");
-                        }
+                    if(renamerMsgName!=""){
+                        renamerName=renamerMsgName;
                     }
-                    /*
-                    重命名器频道
-                    RENAMER.SET.CHANNEL | Channel
-                    */
-                    else if(renamerMsgExt=="CHANNEL"){
-                        if(renamerMsgEnabled!=""){
-                            renamerChannel=(integer)renamerMsgEnabled;
-                            renamerEnabled(renamerBool, NULL_KEY);
-                            result=(string)renamerChannel;
-                        }
+                    if(renamerMsgConfusion!=""){
+                        renamerConfusion=renamerMsgConfusion;
                     }
-                    /*
-                    是否启用Hive
-                    RENAMER.SET.ALLOWHIVE | 1
-                    */
-                    else if(renamerMsgExt="ALLOWHIVE"){
-                        if(renamerMsgEnabled!=""){
-                            allowHive=(integer)renamerMsgEnabled;
-                            result=(string)allowHive;
-                        }
+                    if(renamerMsgVoice!=""){
+                        renamerVoice=renamerMsgVoice;
                     }
-                    /*
-                    重命名器与RLV锁联动
-                    RENAMER.SET.CONNECT | 1
-                    RENAMER.SET.CONNECT | 0
-                    返回：
-                    RENAMER.EXEC | RENAMER.SET.CONNECT | 1
-                    */
-                    else if(renamerMsgExt=="CONNECT"){
-                        lockRLVConnect=(integer)renamerMsgData;
-                        result=(string)lockRLVConnect;
+                    if(renamerMsgHive!=""){
+                        renamerHive=(integer)renamerMsgHive;
+                    }
+                    renamerEnabled(renamerBool);
+                    curRenamerBool=renamerBool;
+                    result=llDumpList2String([renamerBool, renamerName, renamerConfusion, renamerVoice, renamerHive], ";");
+                }
+                /*
+                重命名器混淆-英文
+                RENAMER.SET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
+                重命名器混淆-中文
+                RENAMER.SET.CONFUSION | CN | Conf1; Conf2; Conf3; ...
+                返回：
+                RENAMER.EXEC | RENAMER.SET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
+                */
+                else if(renamerMsgExt=="CONFUSION"){
+                    if(renamerMsgData=="EN"){
+                        confusionReplaceEn=strSplit(llList2String(renamerMsgList, 2), ";");
+                        result=renamerMsgData+"|"+llDumpList2String(confusionReplaceEn, ";");
+                    }
+                    else if(renamerMsgData=="CN"){
+                        confusionReplaceCn=strSplit(llList2String(renamerMsgList, 2), ";");
+                        result=renamerMsgData+"|"+llDumpList2String(confusionReplaceCn, ";");
                     }
                 }
-                else if(renamerMsgSub=="GET"){
-                    /*
-                    获取重命名器状态
-                    RENAMER.GET
-                    返回：
-                    RENAMER.EXEC | RENAMER.GET | 1; Name; channel; 1
-                    */
-                    if(renamerMsgExt==""){
-                        result=list2Data([renamerBool, renamerName, renamerConfusion, renamerVoice, renamerHive]);
-                    }
-                    else if(renamerMsgExt=="READY"){
-                        standalone=FALSE;
-                        llMessageLinked(LINK_THIS, RENAMER_MSG_NUM, "RENAMER.READY", NULL_KEY);
-                    }
-                    /*
-                    重命名器混淆-英文
-                    RENAMER.GET.CONFUSION | EN
-                    重命名器混淆-中文
-                    RENAMER.GET.CONFUSION | CN
-                    返回：
-                    RENAMER.EXEC | RENAMER.GET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
-                    */
-                    else if(renamerMsgExt=="CONFUSION"){
-                        if(renamerMsgData=="EN"){
-                            result=renamerMsgData+"|"+llDumpList2String(confusionReplaceEn, ";");
-                        }
-                        else if(renamerMsgData=="CN"){
-                            result=renamerMsgData+"|"+llDumpList2String(confusionReplaceCn, ";");
-                        }
-                    }
-                    /*
-                    重命名器频道
-                    RENAMER.GET.CHANNEL
-                    返回：
-                    RENAMER.EXEC | RENAMER.GET.CHANNEL | 10000
-                    */
-                    else if(renamerMsgExt=="CHANNEL"){
+                /*
+                重命名器频道
+                RENAMER.SET.CHANNEL | Channel
+                */
+                else if(renamerMsgExt=="CHANNEL"){
+                    if(renamerMsgEnabled!=""){
+                        renamerChannel=(integer)renamerMsgEnabled;
+                        renamerEnabled(renamerBool);
                         result=(string)renamerChannel;
                     }
-                    /*
-                    是否启用Hive
-                    RENAMER.GET.ALLOWHIVE
-                    返回：
-                    RENAMER.EXEC | RENAMER.GET.ALLOWHIVE | 1
-                    */
-                    else if(renamerMsgExt="ALLOWHIVE"){
+                }
+                /*
+                是否启用Hive
+                RENAMER.SET.ALLOWHIVE | 1
+                */
+                else if(renamerMsgExt=="ALLOWHIVE"){
+                    if(renamerMsgEnabled!=""){
+                        allowHive=(integer)renamerMsgEnabled;
                         result=(string)allowHive;
                     }
-                    /*
-                    获取重命名器与RLV锁联动状态
-                    RENAMER.GET.CONNECT
-                    返回：
-                    RENAMER.EXEC | RENAMER.GET.CONNECT | 1
-                    */
-                    else if(renamerMsgExt=="CONNECT"){
-                        result=(string)lockRLVConnect;
-                    }
                 }
-                else if(renamerMsgSub=="RUN"){
-                    /*
-                    执行全部Renamer限制
-                    RENAMER.RUN
-                    返回：
-                    RENAMER.EXEC | RENAMER.RUN | 1
-                    */
-                    result=(string)runRLV();
+                /*
+                重命名器与RLV锁联动
+                RENAMER.SET.CONNECT | 1
+                RENAMER.SET.CONNECT | 0
+                返回：
+                RENAMER.EXEC | RENAMER.SET.CONNECT | 1
+                */
+                else if(renamerMsgExt=="CONNECT"){
+                    lockRLVConnect=(integer)renamerMsgData;
+                    result=(string)lockRLVConnect;
                 }
-                else if(renamerMsgSub=="LOAD"){
-                    /*
-                    读取RLV记事卡（将覆盖现有的RLV数据）
-                    RENAMER.LOAD | renamer1
-                    返回：
-                    RENAMER.EXEC | RENAMER.LOAD | renamer1 | 1
-                    */
+            }
+            else if(renamerMsgSub=="GET"){
+                /*
+                获取重命名器状态
+                RENAMER.GET
+                返回：
+                RENAMER.EXEC | RENAMER.GET | 1; Name; channel; 1
+                */
+                if(renamerMsgExt==""){
+                    result=llDumpList2String([renamerBool, renamerName, renamerConfusion, renamerVoice, renamerHive], ";");
+                }
+                else if(renamerMsgExt=="READY"){
                     standalone=FALSE;
-                    if(renamerMsgExt==""){
-                        // result=(string)readRLVNotecards(msgName);
-                        readRenamerLine=0;
-                        curRenamerName=renamerMsgData;
-                        readRenamerName=renamerHeader+renamerMsgData;
-                        if (llGetInventoryType(readRenamerName) == INVENTORY_NOTECARD) {
-                            llOwnerSay("Begin reading Renamer settings: "+renamerMsgData);
-                            readRenamerQuery=llGetNotecardLine(readRenamerName, readRenamerLine); // 通过给readRLVQuery赋llGetNotecardLine的key，从而触发datasever事件
-                            // 后续功能交给下方datasever处理
-                            result=(string)TRUE;
-                        }else{
-                            llMessageLinked(LINK_SET, RENAMER_MSG_NUM, "RENAMER.LOAD.NOTECARD|"+renamerMsgData+"|0", NULL_KEY); // RLV成功读取记事卡后回调
-                            if(llGetAttached()){
-                                renamerEnabled(renamerBool, NULL_KEY);
-                            }
-                            result=(string)FALSE;
-                        }
+                    llMessageLinked(LINK_THIS, RENAMER_MSG_NUM, "RENAMER.READY", NULL_KEY);
+                }
+                /*
+                重命名器混淆-英文
+                RENAMER.GET.CONFUSION | EN
+                重命名器混淆-中文
+                RENAMER.GET.CONFUSION | CN
+                返回：
+                RENAMER.EXEC | RENAMER.GET.CONFUSION | EN | Conf1; Conf2; Conf3; ...
+                */
+                else if(renamerMsgExt=="CONFUSION"){
+                    if(renamerMsgData=="EN"){
+                        result=renamerMsgData+"|"+llDumpList2String(confusionReplaceEn, ";");
                     }
-                    /*
-                    读取RLV记事卡列表
-                    RENAMER.LOAD.LIST
-                    返回：
-                    RENAMER.EXEC | RENAMER.LOAD.LIST | renamer1; renamer2; renamer3; ...
-                    */
-                    else if(renamerMsgExt=="LIST"){
-                        list renamerNotecardList=[];
-                        integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
-                        integer i;
-                        for (i=0; i<count; i++){
-                            string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
-                            if(llGetSubString(notecardName, 0, llStringLength(renamerHeader)-1)==renamerHeader){
-                                renamerNotecardList+=[llGetSubString(notecardName, llStringLength(renamerHeader), -1)];
-                            }
-                        }
-                        result=(string)list2Data(renamerNotecardList);
+                    else if(renamerMsgData=="CN"){
+                        result=renamerMsgData+"|"+llDumpList2String(confusionReplaceCn, ";");
                     }
                 }
-                else if(renamerMsgSub=="MENU"){
-                    /*
-                    显示Renamer菜单
-                    RENAMER.MENU | 上级菜单名
-                    */
-                    showRenamerMenu(renamerMsgData, user);
+                /*
+                重命名器频道
+                RENAMER.GET.CHANNEL
+                返回：
+                RENAMER.EXEC | RENAMER.GET.CHANNEL | 10000
+                */
+                else if(renamerMsgExt=="CHANNEL"){
+                    result=(string)renamerChannel;
                 }
-                if(result!=""){
-                    list renamerExeResult=[
-                        "RENAMER.EXEC", renamerMsgStr, result
-                    ];
-                    resultList+=[llDumpList2String(renamerExeResult, "|")];
+                /*
+                是否启用Hive
+                RENAMER.GET.ALLOWHIVE
+                返回：
+                RENAMER.EXEC | RENAMER.GET.ALLOWHIVE | 1
+                */
+                else if(renamerMsgExt=="ALLOWHIVE"){
+                    result=(string)allowHive;
+                }
+                /*
+                获取重命名器与RLV锁联动状态
+                RENAMER.GET.CONNECT
+                返回：
+                RENAMER.EXEC | RENAMER.GET.CONNECT | 1
+                */
+                else if(renamerMsgExt=="CONNECT"){
+                    result=(string)lockRLVConnect;
                 }
             }
-            else if (llGetSubString(str, 0, 3) == "RLV." && includes(str, "EXEC")) {
-                list rlvMsgList=strSplit(str, "|");
-                string rlvMsgStr=llList2String(rlvMsgList, 0);
-                list rlvMsgGroup=llParseStringKeepNulls(rlvMsgStr, ["."], [""]);
-
-                string rlvMsg=llList2String(rlvMsgGroup, 0);
-                string rlvMsgSub=llList2String(rlvMsgGroup, 1);
-                string rlvMsgExt=llList2String(rlvMsgGroup, 2);
-                string rlvMsgExt2=llList2String(rlvMsgGroup, 3);
-
-                string rlvMsgName=llList2String(rlvMsgList, 1);
-                string rlvMsgCmd=llList2String(rlvMsgList, 2);
-                string rlvMsgClass=llList2String(rlvMsgList, 3);
-                string rlvMsgClass2=llList2String(rlvMsgList, 4);
-
-                if(rlvMsgName=="RLV.CLEAR"){
-                    /*
-                    从RLV回调接受清空RLV的状态，并适时恢复RLV限制
-                    */
-                    runRLV();
-                }
-
-                if(rlvMsgName=="RLV.LOCK"){
-                    /*
-                    从RLV回调接收RLV锁状态
-                    RLV.EXEC | RLV.LOCK | 1
-                    */
-                    setLock((integer)rlvMsgCmd, user);
-                }
-                
+            else if(renamerMsgSub=="RUN"){
+                /*
+                执行全部Renamer限制
+                RENAMER.RUN
+                返回：
+                RENAMER.EXEC | RENAMER.RUN | 1
+                */
+                // result=(string)runRLV();
+                result=(string)renamerEnabled(curRenamerBool);
             }
-            else if(llGetSubString(str, 0, 4) == "MENU." && includes(str, "ACTIVE")) {
-                list menuCmdList=strSplit(str, "|");
-                string menuCmdStr=llList2String(menuCmdList, 0);
-                list menuCmdGroup=llParseStringKeepNulls(menuCmdStr, ["."], [""]);
-    
-                string menuCmd=llList2String(menuCmdGroup, 0);
-                string menuCmdSub=llList2String(menuCmdGroup, 1);
-    
-                string menuName=llList2String(menuCmdList, 1);
-                string menuButton=llList2String(menuCmdList, 2);
-
-                if(menuButton==renamerMenuText){
-                    /*
-                    菜单按钮激活
-                    MENU.ACTIVE | 菜单名 | Renamer
-                    */
-                    showRenamerMenu(menuName, user);
-                }
-                
-                if(menuName==renamerMenuName && menuButton!=""){ // MENU.ACTIVE | RLVRenamerMenu | Button1
-                    if(menuButton=="Enabled"){
-                        renamerBool=curRenamerBool;
-                        renamerEnabled(-1,user);
-                        curRenamerBool=renamerBool;
-                        showRenamerMenu(curRenamerSubMenu, user);
-                    }
-                    else if(menuButton=="SetName"){
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerInput|Input Renamer name (Current: %1%):\nDisplay Name: %2%\nFull Name: %3%\nUser Name: %4%\nObject Name: %5%%%;"+renamerName+";"+RENAMER_DISPLAY_NAME+";"+RENAMER_FULL_NAME+";"+RENAMER_USER_NAME+";"+RENAMER_OBJECT_NAME, user);
-                        // 后续交由RenamerInput处理
-                    }
-                    else if(menuButton==renamerConfusionMenuText){
-                        showRenamerConfusionMenu(renamerMenuName, user);
-                    }
-                    else if(menuButton==renamerVoiceMenuText){
-                        showRenamerVoiceMenu(renamerMenuName, user);
-                    }
-                }
-                else if(menuName==renamerVoiceMenuName && menuButton!=""){
-                    if(menuButton=="None"){ // 无声
-                        renamerVoice="";
-                    }
-                    else if(menuButton=="Volume"){ // 音量（切换）
-                        switchRenamerVolume();
-                    }
-                    else if(menuButton=="Random"){ // 随机播放
-                        list invVoiceList=[];
-                        integer count = llGetInventoryNumber(INVENTORY_SOUND);
-                        integer i;
-                        for (i=0; i<count; i++){
-                            string curSound=llGetInventoryName(INVENTORY_SOUND, i);
-                            if(includes(curSound, renamerHeader)){
-                                invVoiceList+=[curSound];
-                            }
-                        }
-                        renamerVoice=llDumpList2String(invVoiceList, ",");
-                    }
-                    else if(menuButton=="Input"){ // 输入文件名或uuid
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerVoiceInput|Input voice name or uuid, multiple voices using [,] to separate:", user);
-                        // 后续交由RenamerVoiceInput处理
-                        return;
-                    }else{ // 选择检测到的声音文件（不能超过20个字符）
-                        renamerVoice=menuButton;
-                    }
-                    showRenamerVoiceMenu(curRenamerSubMenu, user);
-                }
-                else if(menuName==renamerConfusionMenuName && menuButton!=""){
-                    if(menuButton=="OOC"){
-                        renamerConfusionOOC=!renamerConfusionOOC;
-                    }
-                    else if(menuButton=="Whisper"){
-                        renamerType=!renamerType;
-                    }
-                    else if(menuButton=="ConfusionWords"){
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerConfusionWordsInput|Input Confusion words, separate with \";\", blank to off (Current: %1%):%%;"+llDumpList2String(confusionReplaceEn, ","), user);
-                        // 后续交由RenamerMuffleTextInput处理
-                        return;
-                    }
-                    else if(menuButton=="ConfusionOthers"){
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerConfusionOthersInput|Input Confusion words for other languages, separate with \";\", blank to off (Current: %1%):%%;"+llDumpList2String(confusionReplaceCn, ","), user);
-                        // 后续交由RenamerMuffleTextInput处理
-                        return;
-                    }
-                    else if(menuButton=="MuffleText"){
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerMuffleTextInput|Input Muffle text, blank to off (Current: %1%):%%;"+(string)renamerConfusionMuffleText, user);
-                        // 后续交由RenamerMuffleTextInput处理
-                        return;
-                    }
-                    else if(menuButton=="Hive"){
-                        renamerHive=!renamerHive;
-                    }
-                    else if(menuButton=="HiveChannel"){
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerChannelInput|Input Hive channel (Current: %1%):%%;"+(string)renamerChannel, user);
-                        // 后续交由RenamerVoiceInput处理
-                        return;
-                    }
-                    else{
-                        renamerConfusion=menuButton;
-                    }
-                    showRenamerConfusionMenu(curRenamerSubMenu, user);
-                }
-                else if(menuName=="RenamerInput"){ // MENU.ACTIVE | RenamerInput | Renamer
-                    if(menuButton!=""){
-                        renamerName=menuButton;
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.SAY|%1%'s name is changed to %2%.%%;"+userInfo(llGetOwner())+";"+renamerName+"|0", user);
+            else if(renamerMsgSub=="LOAD"){
+                /*
+                读取RLV记事卡（将覆盖现有的RLV数据）
+                RENAMER.LOAD | renamer1
+                返回：
+                RENAMER.EXEC | RENAMER.LOAD | renamer1 | 1
+                */
+                standalone=FALSE;
+                if(renamerMsgExt==""){
+                    // result=(string)readRLVNotecards(msgName);
+                    readRenamerLine=0;
+                    curRenamerName=renamerMsgData;
+                    readRenamerName=renamerHeader+renamerMsgData;
+                    if (llGetInventoryType(readRenamerName) == INVENTORY_NOTECARD) {
+                        llOwnerSay("Begin reading Renamer settings: "+renamerMsgData);
+                        readRenamerQuery=llGetNotecardLine(readRenamerName, readRenamerLine); // 通过给readRLVQuery赋llGetNotecardLine的key，从而触发datasever事件
+                        // 后续功能交给下方datasever处理
+                        result=(string)TRUE;
                     }else{
-                        // 留空时不改名
-                        // renamerName=RENAMER_DISPLAY_NAME; // 设置空名字时，默认为玩家的显示名
+                        llMessageLinked(LINK_SET, RENAMER_MSG_NUM, "RENAMER.LOAD.NOTECARD|"+renamerMsgData+"|0", NULL_KEY); // RLV成功读取记事卡后回调
+                        if(llGetAttached()){
+                            renamerEnabled(renamerBool);
+                        }
+                        result=(string)FALSE;
                     }
-                    showRenamerMenu(curRenamerSubMenu, user);
                 }
-                else if(menuName=="RenamerVoiceInput"){ // MENU.ACTIVE | RenamerVoiceInput | Name
-                    if(menuButton!=""){
-                        renamerVoice=menuButton;
+                /*
+                读取RLV记事卡列表
+                RENAMER.LOAD.LIST
+                返回：
+                RENAMER.EXEC | RENAMER.LOAD.LIST | renamer1; renamer2; renamer3; ...
+                */
+                else if(renamerMsgExt=="LIST"){
+                    list renamerNotecardList=[];
+                    integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
+                    integer i;
+                    for (i=0; i<count; i++){
+                        string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
+                        if(llGetSubString(notecardName, 0, llStringLength(renamerHeader)-1)==renamerHeader){
+                            renamerNotecardList+=[llGetSubString(notecardName, llStringLength(renamerHeader), -1)];
+                        }
                     }
-                    showRenamerVoiceMenu(curRenamerSubMenu, user);
+                    result=(string)llDumpList2String(renamerNotecardList, ";");
                 }
-                else if(menuName=="RenamerConfusionWordsInput"){ // MENU.ACTIVE | RenamerConfusionWordsInput | Text1;Text2
-                    confusionReplaceEn=llParseStringKeepNulls(menuButton, [";"], [""]);
-                    showRenamerConfusionMenu(curRenamerSubMenu, user);
+            }
+            else if(renamerMsgSub=="MEMORY"){
+                /*
+                获取内存占用信息
+                RENAMER.MEMORY
+                RENAMER.MEMORY.OUT
+                返回：
+                RENAMER.EXEC | RENAMER.MEMORY | 已用内存; 空闲内存; 可用内存
+                输出：RENAMER MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+                */
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(renamerMsgExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+renamerMsg+";"+result, user);
                 }
-                else if(menuName=="RenamerConfusionOthersInput"){ // MENU.ACTIVE | RenamerConfusionOthersInput | Text1;Text2
-                    confusionReplaceCn=llParseStringKeepNulls(menuButton, [";"], [""]);
-                    showRenamerConfusionMenu(curRenamerSubMenu, user);
-                }
-                else if(menuName=="RenamerMuffleTextInput"){ // MENU.ACTIVE | RenamerMuffleTextInput | Text
-                    renamerConfusionMuffleText=menuButton;
-                    showRenamerConfusionMenu(curRenamerSubMenu, user);
-                }
-                else if(menuName=="RenamerChannelInput"){ // MENU.ACTIVE | RenamerVoiceInput | Name
-                    if(menuButton!="" && (integer)menuButton!=0){
-                        renamerEnabled(FALSE, NULL_KEY);
-                        renamerChannel=(integer)menuButton;
-                        llSleep(0.1);
-                        renamerEnabled(TRUE, NULL_KEY);
-                    }
-                    showRenamerConfusionMenu(curRenamerSubMenu, user);
-                }
+            }
+            else if(renamerMsgSub=="MENU"){
+                /*
+                显示Renamer菜单
+                RENAMER.MENU | 上级菜单名
+                */
+                showRenamerMenu("Main", renamerMsgData, user);
+            }
+            if(result!=""){
+                llMessageLinked(LINK_SET, RENAMER_MSG_NUM, renamerMsg+".EXEC|"+renamerMsgStr+"|"+result, user); // RLV处理完成后的回调
             }
         }
-        if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, RENAMER_MSG_NUM, llDumpList2String(resultList, "&&"), user); // RLV处理完成后的回调
+        else if(renamerMsg=="RLV" && renamerMsgSub=="EXEC"){
+            string rlvMsgName=llList2String(renamerMsgList, 1);
+            string rlvMsgCmd=llList2String(renamerMsgList, 2);
+            string rlvMsgClass=llList2String(renamerMsgList, 3);
+            string rlvMsgClass2=llList2String(renamerMsgList, 4);
+
+            if(rlvMsgName=="RLV.CLEAR"){
+                /*
+                从RLV回调接受清空RLV的状态，并适时恢复RLV限制
+                */
+                // runRLV();
+                renamerEnabled(curRenamerBool);
+            }
+
+            if(rlvMsgName=="RLV.LOCK"){
+                /*
+                从RLV回调接收RLV锁状态
+                RLV.EXEC | RLV.LOCK | 1
+                */
+                setLock((integer)rlvMsgCmd, user);
+            }
+        }
+        else if(renamerMsg=="MENU" && renamerMsgSub=="ACTIVE"){
+            string menuName=llList2String(renamerMsgList, 1);
+            string menuButton=llList2String(renamerMsgList, 2);
+
+            if(menuButton==renamerMenuText){
+                /*
+                菜单按钮激活
+                MENU.ACTIVE | 菜单名 | Renamer
+                */
+                showRenamerMenu("Main", menuName, user);
+            }
+            
+            if(menuName==renamerMenuName && menuButton!=""){ // MENU.ACTIVE | RLVRenamerMenu | Button1
+                if(menuButton=="Enabled"){
+                    renamerBool=curRenamerBool;
+                    renamerEnabled(-1);
+                    curRenamerBool=renamerBool;
+                    showRenamerMenu("Main", curRenamerSubMenu, user);
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %b2%.%%;"+"Renamer"+";"+(string)renamerBool, VICTIM_UUID);
+                }
+                else if(menuButton=="SetName"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerInput|Input Renamer name (Current: %1%):\nDisplay Name: %2%\nFull Name: %3%\nUser Name: %4%\nObject Name: %5%%%;\\NL"+renamerName+";\\NL"+RENAMER_DISPLAY_NAME+";\\NL"+RENAMER_FULL_NAME+";\\NL"+RENAMER_USER_NAME+";\\NL"+RENAMER_OBJECT_NAME, user);
+                    // 后续交由RenamerInput处理
+                }
+                else if(menuButton=="Confusion" || menuButton=="Voice"){
+                    showRenamerMenu(menuButton, renamerMenuName, user);
+                }
+            }
+            else if(menuName=="RLVRenamerVoiceMenu" && menuButton!=""){
+                if(menuButton=="None"){ // 无声
+                    renamerVoice="";
+                }
+                else if(menuButton=="Volume"){ // 音量（切换）
+                    // switchRenamerVolume();
+                    renamerVolume+=0.1;
+                    if(renamerVolume>=1.1){
+                        renamerVolume=0;
+                    }
+                }
+                else if(menuButton=="Random"){ // 随机播放
+                    list invVoiceList=[];
+                    integer count = llGetInventoryNumber(INVENTORY_SOUND);
+                    integer i;
+                    for (i=0; i<count; i++){
+                        string curSound=llGetInventoryName(INVENTORY_SOUND, i);
+                        if(~llSubStringIndex(curSound, renamerHeader)){
+                            invVoiceList+=[curSound];
+                        }
+                    }
+                    renamerVoice=llDumpList2String(invVoiceList, ",");
+                }
+                else if(menuButton=="Input"){ // 输入文件名或uuid
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerVoiceInput|Input voice name or uuid, multiple voices using [,] to separate:", user);
+                    // 后续交由RenamerVoiceInput处理
+                    return;
+                }else{ // 选择检测到的声音文件（不能超过20个字符）
+                    renamerVoice=menuButton;
+                }
+                showRenamerMenu("Voice", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RLVRenamerConfusionMenu" && menuButton!=""){
+                if(menuButton=="OOC"){
+                    renamerConfusionOOC=!renamerConfusionOOC;
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %b2%.%%;"+menuButton+";"+(string)renamerConfusionOOC, VICTIM_UUID);
+                }
+                else if(menuButton=="Whisper"){
+                    renamerType=!renamerType;
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %b2%.%%;"+menuButton+";"+(string)renamerType, VICTIM_UUID);
+                }
+                else if(menuButton=="ConfusionWords"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerConfusionWordsInput|Input Confusion words, separate with \";\", blank to off (Current: %1%):%%;"+llDumpList2String(confusionReplaceEn, ","), user);
+                    // 后续交由RenamerMuffleTextInput处理
+                    return;
+                }
+                else if(menuButton=="ConfusionOthers"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerConfusionOthersInput|Input Confusion words for other languages, separate with \";\", blank to off (Current: %1%):%%;"+llDumpList2String(confusionReplaceCn, ","), user);
+                    // 后续交由RenamerMuffleTextInput处理
+                    return;
+                }
+                else if(menuButton=="MuffleText"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerMuffleTextInput|Input Muffle text, blank to off (Current: %1%):%%;"+(string)renamerConfusionMuffleText, user);
+                    // 后续交由RenamerMuffleTextInput处理
+                    return;
+                }
+                else if(menuButton=="Hive"){
+                    renamerHive=!renamerHive;
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %b2%.%%;"+menuButton+";"+(string)renamerHive, VICTIM_UUID);
+                }
+                else if(menuButton=="HiveChannel"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.INPUT|RenamerChannelInput|Input Hive channel (Current: %1%):%%;"+(string)renamerChannel, user);
+                    // 后续交由RenamerVoiceInput处理
+                    return;
+                }
+                else{
+                    renamerConfusion=menuButton;
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% is set to %2%.%%;Confusion;"+renamerConfusion, VICTIM_UUID);
+                }
+                showRenamerMenu("Confusion", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerInput"){ // MENU.ACTIVE | RenamerInput | Renamer
+                if(menuButton!=""){
+                    renamerName=menuButton;
+                    if(!~llSubStringIndex(menuButton, "RENAMER_")){
+                        menuButton="\\NL"+menuButton;
+                    }
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.SAY|%1%'s name is changed to %2%.%%;"+userInfo(VICTIM_UUID)+";"+menuButton, user);
+                }else{
+                    // 留空时不改名
+                    // renamerName=RENAMER_DISPLAY_NAME; // 设置空名字时，默认为玩家的显示名
+                }
+                showRenamerMenu("Main", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerVoiceInput"){ // MENU.ACTIVE | RenamerVoiceInput | Name
+                if(menuButton!=""){
+                    renamerVoice=menuButton;
+                }
+                showRenamerMenu("Voice", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerConfusionWordsInput"){ // MENU.ACTIVE | RenamerConfusionWordsInput | Text1;Text2
+                confusionReplaceEn=llParseStringKeepNulls(menuButton, [";"], [""]);
+                showRenamerMenu("Confusion", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerConfusionOthersInput"){ // MENU.ACTIVE | RenamerConfusionOthersInput | Text1;Text2
+                confusionReplaceCn=llParseStringKeepNulls(menuButton, [";"], [""]);
+                showRenamerMenu("Confusion", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerMuffleTextInput"){ // MENU.ACTIVE | RenamerMuffleTextInput | Text
+                renamerConfusionMuffleText=menuButton;
+                showRenamerMenu("Confusion", curRenamerSubMenu, user);
+            }
+            else if(menuName=="RenamerChannelInput"){ // MENU.ACTIVE | RenamerVoiceInput | Name
+                if(menuButton!="" && (integer)menuButton!=0){
+                    renamerEnabled(FALSE);
+                    renamerChannel=(integer)menuButton;
+                    llSleep(0.1);
+                    renamerEnabled(TRUE);
+                }
+                showRenamerMenu("Confusion", curRenamerSubMenu, user);
+            }
         }
         // llSleep(0.01);
         // llOwnerSay("Renamer Memory Used: "+(string)llGetUsedMemory()+"/"+(string)(65536-llGetUsedMemory())+" Free: "+(string)llGetFreeMemory());
@@ -1167,7 +1016,7 @@ default{
                     readRenamerQuery=NULL_KEY;
                     if(llGetAttached()){
                         curRenamerBool=renamerBool;
-                        renamerEnabled(renamerBool, NULL_KEY);
+                        renamerEnabled(renamerBool);
                     }
                     jump end;
                 } else {

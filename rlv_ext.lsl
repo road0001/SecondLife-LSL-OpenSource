@@ -5,6 +5,10 @@ Author: JMRY
 Description: A better RLV Extension management system, use link_message to operate RLV Extension restraints.
 
 ***更新记录***
+- 1.0.10 20261216
+    - 加入内存检测功能。
+    - 优化内存占用。
+
 - 1.0.9 20260720
     - 适配Sound脚本。
 
@@ -435,6 +439,67 @@ default{
         if(num!=RLVEXT_MSG_NUM && num!=RLV_MSG_NUM && num!=MENU_MSG_NUM){
             return;
         }
+
+        list rlvMsgList=strSplit(msg, "|");
+        string rlvMsgStr=llList2String(rlvMsgList, 0);
+        list rlvMsgGroup=llParseStringKeepNulls(rlvMsgStr, ["."], [""]);
+
+        string rlvMsg=llList2String(rlvMsgGroup, 0);
+        string rlvMsgSub=llList2String(rlvMsgGroup, 1);
+        string rlvMsgExt=llList2String(rlvMsgGroup, 2);
+        string rlvMsgExt2=llList2String(rlvMsgGroup, 3);
+
+        string rlvMsgName=llList2String(rlvMsgList, 1);
+        string rlvMsgCmd=llList2String(rlvMsgList, 2);
+        string rlvMsgClass=llList2String(rlvMsgList, 3);
+        string rlvMsgClass2=llList2String(rlvMsgList, 4);
+
+        if(rlvMsg=="RLVEXT" && rlvMsgSub!="EXEC"){
+            string result="";
+            if(rlvMsgSub=="RUN"){
+                if(rlvMsgName=="clear"){
+                    if(RLV_MODE>0 && VICTIM_UUID!=NULL_KEY){
+                        VICTIM_UUID=llAvatarOnSitTarget(); // REZ模式下，当检测到VICTIM_UUID不为空时，重新检测一次VICTIM_UUID，以确保正确
+                    }
+                    integer i;
+                    for(i=0; i<llGetListLength(RLVExtList); i++){
+                        result=(string)executeRLVExt(llList2String(RLVExtList, i), "y", "");
+                    }
+                }else{
+                    list rsp=llParseStringKeepNulls(rlvMsgName,["="],[""]);
+                    string rkey=llList2String(rsp, 0);
+                    string rval=llList2String(rsp, 1);
+                    string rname=llList2String(llParseStringKeepNulls(rkey,["_"],[""]), 1);
+                    string rparams=llList2String(llParseStringKeepNulls(rname, [":"], [""]), 1); // @rext_cmd:args=n => cmd:args, n => cmd, args, n
+                    rname=llList2String(llParseStringKeepNulls(rname, [":"], []), 0);
+                    integer rindex=llListFindList(RLVExtList,[rname]);
+                    if(~rindex){
+                        result=(string)executeRLVExt(rname,rval,rparams);
+                    }
+                }
+            }
+            /*
+            获取内存占用信息
+            RLVEXT.MEMORY
+            RLVEXT.MEMORY.OUT
+            返回：
+            RLVEXT.EXEC | RLVEXT.MEMORY | 已用内存; 空闲内存; 可用内存
+            RLVEXT MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(rlvMsgSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(rlvMsgExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+rlvMsg+";"+result, user);
+                }
+            }
+            if(result!=""){
+                llMessageLinked(LINK_SET, RLV_MSG_NUM, rlvMsg+".EXEC|"+rlvMsgStr+"|"+result, user); // RLV处理完成后的回调
+            }
+        }
+
+
+
+
         list msgList=strSplit(msg, "&&");
         list resultList=[];
         integer msgCount=llGetListLength(msgList);
@@ -442,53 +507,13 @@ default{
         for(mi=0; mi<msgCount; mi++){
             string str=llList2String(msgList, mi);
             if (llGetSubString(str, 0, 6) == "RLVEXT." && !includes(str, "EXEC")) {
-                list rlvMsgList=strSplit(str, "|");
-                string rlvMsgStr=llList2String(rlvMsgList, 0);
-                list rlvMsgGroup=llParseStringKeepNulls(rlvMsgStr, ["."], [""]);
+                
 
-                string rlvMsg=llList2String(rlvMsgGroup, 0);
-                string rlvMsgSub=llList2String(rlvMsgGroup, 1);
-                string rlvMsgExt=llList2String(rlvMsgGroup, 2);
-                string rlvMsgExt2=llList2String(rlvMsgGroup, 3);
-
-                string rlvMsgName=llList2String(rlvMsgList, 1);
-                string rlvMsgCmd=llList2String(rlvMsgList, 2);
-                string rlvMsgClass=llList2String(rlvMsgList, 3);
-                string rlvMsgClass2=llList2String(rlvMsgList, 4);
-
-                string result="";
-                if(rlvMsgSub=="RUN"){
-                    if(rlvMsgName=="clear"){
-                        if(RLV_MODE>0 && VICTIM_UUID!=NULL_KEY){
-                            VICTIM_UUID=llAvatarOnSitTarget(); // REZ模式下，当检测到VICTIM_UUID不为空时，重新检测一次VICTIM_UUID，以确保正确
-                        }
-                        integer i;
-                        for(i=0; i<llGetListLength(RLVExtList); i++){
-                            result=(string)executeRLVExt(llList2String(RLVExtList, i), "y", "");
-                        }
-                    }else{
-                        list rsp=llParseStringKeepNulls(rlvMsgName,["="],[""]);
-                        string rkey=llList2String(rsp, 0);
-                        string rval=llList2String(rsp, 1);
-                        string rname=llList2String(llParseStringKeepNulls(rkey,["_"],[""]), 1);
-                        string rparams=llList2String(llParseStringKeepNulls(rname, [":"], [""]), 1); // @rext_cmd:args=n => cmd:args, n => cmd, args, n
-                        rname=llList2String(llParseStringKeepNulls(rname, [":"], []), 0);
-                        integer rindex=llListFindList(RLVExtList,[rname]);
-                        if(~rindex){
-                            result=(string)executeRLVExt(rname,rval,rparams);
-                        }
-                    }
-                }
-                if(result!=""){
-                    list rlvExeResult=[
-                        "RLVEXT.EXEC", rlvMsgStr, result
-                    ];
-                    resultList+=[llDumpList2String(rlvExeResult, "|")];
-                }
+                
             }
         }
         if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, RLV_MSG_NUM, llDumpList2String(resultList, "&&"), user); // RLV处理完成后的回调
+            llMessageLinked(LINK_SET, RLVEXT_MSG_NUM, llDumpList2String(resultList, "&&"), user); // RLV处理完成后的回调
         }
         // llSleep(0.01);
         // llOwnerSay("RLVEXT Memory Used: "+(string)llGetUsedMemory()+"/"+(string)(65536-llGetUsedMemory())+" Free: "+(string)llGetFreeMemory());

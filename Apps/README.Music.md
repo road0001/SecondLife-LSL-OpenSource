@@ -86,6 +86,21 @@ MUSIC.EXEC | MUSIC.SET.LOOP | 1
 MUSIC.EXEC | MUSIC.GET.LOOP | 1
 ```
 
+### 内存检测
+#### MUSIC.MEMORY
+#### MUSIC.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+MUSIC.MEMORY
+MUSIC.MEMORY.OUT
+// 回调：
+MUSIC.EXEC | MUSIC.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+MUSIC MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 打开音乐菜单
 #### MUSIC.MENU
 - 打开音乐菜单

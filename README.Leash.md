@@ -103,6 +103,21 @@ LEASH.EXEC | LEASH.LOAD | 1
 LEASH.LOAD.NOTECARD | file1 | 1
 ```
 
+### 内存检测
+#### LEASH.MEMORY
+#### LEASH.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+LEASH.MEMORY
+LEASH.MEMORY.OUT
+// 回调：
+LEASH.EXEC | LEASH.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+LEASH MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示牵绳菜单
 #### LEASH.MENU
 - 立即显示牵绳菜单。

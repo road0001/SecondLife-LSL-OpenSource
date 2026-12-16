@@ -1,4 +1,4 @@
-string VERSION="2.0.10 20261207";
+string VERSION="2.0.11 20261217";
 /*PRE END*/
 initMain(){
     // Main Config
@@ -51,6 +51,10 @@ Author: JMRY
 Description: A main controller for restraint items.
 
 ***更新记录***
+- 2.0.11 20261217
+	- 优化内存占用。
+	- 适配新版Access。
+
 - 2.0.10 20261207
 	- 优化坐下/站立时，计时器的逻辑。
 
@@ -247,15 +251,6 @@ string userInfo(key user){
 	return "secondlife:///app/agent/"+(string)user+"/about";
 }
 
-integer includes(string src, string target){
-	integer startPos = llSubStringIndex(src, target);
-	if(~startPos){
-		return TRUE;
-	}else{
-		return FALSE;
-	}
-}
-
 list strSplit(string m, string sp){
 	list pl=llParseStringKeepNulls(m,[sp],[""]);
 	list temp=[];
@@ -329,51 +324,47 @@ registFeature(string name, string prev, string menuName, integer bool){
 		// name或菜单名为空时，不允许添加
 		return;
 	}
-	integer i;
-	for(i=0; i<llGetListLength(featureList); i+=featureLen){
-		if(llList2String(featureList, i) == name && llList2String(featureList, i+2) == menuName){
-			// featureList=llDeleteSubList(featureList, i, i+featureLen-1);
-			featureList=llListReplaceList(featureList, [bool], i+3, i+3);
-			return;
-		}
-	}
-
-	if(prev=="TOP"){
-		// TOP永远往前追加，置顶
-		featureList=[name, prev, menuName, bool] + featureList;
-	}else if(prev!=""){
-		if(prev=="0" || (integer)prev>0){
-			// prev为正整数时，即指定插入的位置。prev*4，表示乘以单条数据的长度（4）作为偏移
-			featureList=llListInsertList(featureList, [name, prev, menuName, bool], (integer)prev * 4);
-			return;
-		}
-		// 三个参数都不为空时，查找对应的位置，并插入
+	if(prev!="REMOVE"){
+		integer i;
 		for(i=0; i<llGetListLength(featureList); i+=featureLen){
-			// 遍历list查找，prev与name相同，且menuName相同的节点，将它插入到此段后面
-			if(prev == llList2String(featureList, i) && menuName == llList2String(featureList, i+2)){
-				featureList=llListInsertList(featureList, [name, prev, menuName, bool], i+featureLen);
-				// 插入成功，则终止
+			if(llList2String(featureList, i) == name && llList2String(featureList, i+2) == menuName){
+				// featureList=llDeleteSubList(featureList, i, i+featureLen-1);
+				featureList=llListReplaceList(featureList, [bool], i+3, i+3);
 				return;
 			}
 		}
-		// 上述遍历未匹配到内容时，向尾部插入
-		featureList+=[name, prev, menuName, bool];
-	}else{
-		// prev为空时，往后追加
-		featureList+=[name, prev, menuName, bool];
-	}
-}
 
-removeFeature(string name, string menuName){
-	if(name=="" || menuName==""){
-		// name或菜单名为空时，不允许添加
-		return;
-	}
-	integer i;
-	for(i=0; i<llGetListLength(featureList); i+=featureLen){
-		if(llList2String(featureList, i) == name && llList2String(featureList, i+2) == menuName){
-			featureList=llDeleteSubList(featureList, i, i+featureLen-1);
-			return;
+		if(prev=="TOP"){
+			// TOP永远往前追加，置顶
+			featureList=[name, prev, menuName, bool] + featureList;
+		}else if(prev!=""){
+			if(prev=="0" || (integer)prev>0){
+				// prev为正整数时，即指定插入的位置。prev*4，表示乘以单条数据的长度（4）作为偏移
+				featureList=llListInsertList(featureList, [name, prev, menuName, bool], (integer)prev * 4);
+				return;
+			}
+			// 三个参数都不为空时，查找对应的位置，并插入
+			for(i=0; i<llGetListLength(featureList); i+=featureLen){
+				// 遍历list查找，prev与name相同，且menuName相同的节点，将它插入到此段后面
+				if(prev == llList2String(featureList, i) && menuName == llList2String(featureList, i+2)){
+					featureList=llListInsertList(featureList, [name, prev, menuName, bool], i+featureLen);
+					// 插入成功，则终止
+					return;
+				}
+			}
+			// 上述遍历未匹配到内容时，向尾部插入
+			featureList+=[name, prev, menuName, bool];
+		}else{
+			// prev为空时，往后追加
+			featureList+=[name, prev, menuName, bool];
+		}
+	}else{
+		integer i;
+		for(i=0; i<llGetListLength(featureList); i+=featureLen){
+			if(llList2String(featureList, i) == name && llList2String(featureList, i+2) == menuName){
+				featureList=llDeleteSubList(featureList, i, i+featureLen-1);
+				return;
+			}
 		}
 	}
 }
@@ -495,7 +486,7 @@ integer public=1;
 integer group=0;
 integer hardcore=0;
 integer autoLock=0;
-list relationshipList=[];
+// list relationshipList=[];
 integer checkRelationship(key user, string type){
 	integer index=-1;
 	if(type=="owner" || type=="trust" || type=="black"){
@@ -526,12 +517,7 @@ integer checkRelationship(key user, string type){
 	}
 }
 list getRelationship(string type){
-	integer rIndex=llListFindList(relationshipList, [type]);
-	if(~rIndex){
-		return strSplit(llList2String(relationshipList, rIndex+1), ";");
-	}else{
-		return [];
-	}
+	return llParseString2List(llLinksetDataRead("ACCESS_"+llToUpper(type)), [";"], [""]);
 }
 
 integer isLocked=FALSE;
@@ -623,7 +609,7 @@ showMenu(string menuName, key user){
             (string)public+";"+
             (string)group+";"+
             (string)hardcore+";"+
-			getMainMenuStatus("")
+			mainMenuStatus("get","","")
         ;
 
         if(isAllow!=-1){ // 权限不为-1，即未上锁时的状态
@@ -713,37 +699,47 @@ showMenu(string menuName, key user){
 }
 
 list mainMenuStatusList=[]; // statusKey, statusVal, statusKey, statusVal, ...
-string getMainMenuStatus(string statusKey){
-	if(llGetListLength(mainMenuStatusList)<=0){
-		return "";
-	}
+string mainMenuStatus(string type, string statusKey, string statusVal){
 	integer i;
-	if(statusKey!=""){
-		i=llListFindList(mainMenuStatusList, [statusKey]);
-		if(~i && i%2==0){
-			return llList2String(mainMenuStatusList, i+1);
-		}else{
+	if(type=="get"){
+		if(llGetListLength(mainMenuStatusList)<=0){
 			return "";
 		}
-	}else{
-		list mainMenuStatusKeyListOrdered=llListSort(mainMenuStatusList, 2, TRUE); // 先排序，再插入
-		string mainMenuStatus="";
-		for(i=0; i<llGetListLength(mainMenuStatusKeyListOrdered); i+=2){
-			if(llList2String(mainMenuStatusKeyListOrdered, i+1)!=""){
-				mainMenuStatus+=getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i))+getLanguage(": ")+getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i+1))+"\n";
+		if(statusKey!=""){
+			i=llListFindList(mainMenuStatusList, [statusKey]);
+			if(~i && i%2==0){
+				return llList2String(mainMenuStatusList, i+1);
+			}else{
+				return "";
 			}
+		}else{
+			list mainMenuStatusKeyListOrdered=llListSort(mainMenuStatusList, 2, TRUE); // 先排序，再插入
+			string mainMenuStatus="";
+			for(i=0; i<llGetListLength(mainMenuStatusKeyListOrdered); i+=2){
+				if(llList2String(mainMenuStatusKeyListOrdered, i+1)!=""){
+					mainMenuStatus+=getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i))+getLanguage(": ")+getLanguageVar(llList2String(mainMenuStatusKeyListOrdered, i+1))+"\n";
+				}
+			}
+			return mainMenuStatus;
 		}
-		return mainMenuStatus;
-	}
-}
-setMainMenuStatus(string statusKey, string statusVal){
-	integer i=llListFindList(mainMenuStatusList, [statusKey]);
-	if(~i && i%2==0){
-		mainMenuStatusList=llListReplaceList(mainMenuStatusList, [statusVal], i+1, i+1);
 	}else{
-		mainMenuStatusList+=[statusKey, statusVal];
+		i=llListFindList(mainMenuStatusList, [statusKey]);
+		if(~i && i%2==0){
+			mainMenuStatusList=llListReplaceList(mainMenuStatusList, [statusVal], i+1, i+1);
+		}else{
+			mainMenuStatusList+=[statusKey, statusVal];
+		}
+		return "";
 	}
 }
+// setMainMenuStatus(string statusKey, string statusVal){
+// 	integer i=llListFindList(mainMenuStatusList, [statusKey]);
+// 	if(~i && i%2==0){
+// 		mainMenuStatusList=llListReplaceList(mainMenuStatusList, [statusVal], i+1, i+1);
+// 	}else{
+// 		mainMenuStatusList+=[statusKey, statusVal];
+// 	}
+// }
 
 applyInitMenuReady(string callback, integer bool){
     integer index=llListFindList(initMenuList, [callback]);
@@ -917,7 +913,7 @@ default{
 				if(msg2==""){
 					msg2=="appMenu";
 				}
-				removeFeature(msg1, msg2);
+				registFeature(msg1, "REMOVE", msg2, 0);
 			}
 			/*
 			更改主菜单条目名称
@@ -937,7 +933,7 @@ default{
 			MAIN.MENU.SET.STATUS | StatusName | StatusValue
 			*/
 			else if(msgHeader=="MAIN.MENU.SET.STATUS"){
-				setMainMenuStatus(msg1, msg2);
+				mainMenuStatus("set", msg1, msg2);
 			}
 			/*
 			启用主菜单条目
@@ -972,6 +968,15 @@ default{
                     msg1="-1";
                 }
                 setLock((integer)msg1, user, FALSE);
+            }
+			else if(msgHeader=="MAIN.MEMORY.OUT"){
+                /*
+                获取内存占用信息
+                MAIN.MEMORY.OUT
+                返回：
+                MAIN MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+                */
+                llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;MAIN;"+(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory(), user);
             }
 			/*
 			显示菜单
@@ -1071,15 +1076,15 @@ default{
 		else if(num==ACCESS_MSG_NUM){
 			// 权限功能监听
 			if(msgHeader=="ACCESS.NOTIFY"){
-				if(msg1=="OWNER" || msg1=="TRUST" || msg1=="BLACK"){
-					integer accessIndex=llListFindList(relationshipList, [llToLower(msg1)]);
-					if(~accessIndex){
-						relationshipList=llListReplaceList(relationshipList, [msg2], accessIndex+1, accessIndex+1);
-					}else{
-						relationshipList+=[llToLower(msg1), msg2]; // ["owner", "uuid1;uuid2;...", "trust", "uuid1;uuid2;...", "black", "uuid1;uuid2;..."]
-					}
-				}
-				else if(msg1=="MODE"){ // ACCESS.NOTIFY | MODE | PUBLIC; GROUP; HARDCORE
+				// if(msg1=="OWNER" || msg1=="TRUST" || msg1=="BLACK"){
+				// 	integer accessIndex=llListFindList(relationshipList, [llToLower(msg1)]);
+				// 	if(~accessIndex){
+				// 		relationshipList=llListReplaceList(relationshipList, [msg2], accessIndex+1, accessIndex+1);
+				// 	}else{
+				// 		relationshipList+=[llToLower(msg1), msg2]; // ["owner", "uuid1;uuid2;...", "trust", "uuid1;uuid2;...", "black", "uuid1;uuid2;..."]
+				// 	}
+				// }
+				if(msg1=="MODE"){ // ACCESS.NOTIFY | MODE | PUBLIC; GROUP; HARDCORE
 					list accessData=strSplit(msg2, ";");
 					public=llList2Integer(accessData, 0);
 					group=llList2Integer(accessData, 1);
@@ -1089,7 +1094,7 @@ default{
 			}else if(msgHeader=="ACCESS.EXEC"){
 				list accessData=strSplit(msg2, ";");
 				if(msg1=="ACCESS.RESET" && msg2=="1"){ // Access重置（逃跑）时，解锁
-					relationshipList=[];
+					// relationshipList=[];
 					setLock(FALSE, NULL_KEY, FALSE);
 					isPermaLocked=FALSE;
 				}
@@ -1100,7 +1105,7 @@ default{
 		}
 		else if(num==LAN_MSG_NUM){
 			// 语言功能监听
-			if (includes(msg, "LANGUAGE.EXEC") && includes(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
+			if (~llSubStringIndex(msg, "LANGUAGE.EXEC") && ~llSubStringIndex(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
                 hasLanguage=TRUE;
 				applyInitMenuReady(msgHeader, TRUE);
 			}

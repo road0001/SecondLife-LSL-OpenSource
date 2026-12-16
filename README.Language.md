@@ -129,6 +129,21 @@ LAN.OUT.TO | Your text here. | N | UUID // 使用llRegionSayTo发送到指定用
 LAN.OUT.REGION | Your text here. | N // 使用llRegionSay发送到全sim用户的频道N，频道可省略，默认为0
 ```
 
+### 内存检测
+#### LANGUAGE.MEMORY
+#### LANGUAGE.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+LANGUAGE.MEMORY
+LANGUAGE.MEMORY.OUT
+// 回调：
+LANGUAGE.EXEC | LANGUAGE.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+LANGUAGE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示语言菜单
 #### LANGUAGE.MENU
 #### LAN.MENU

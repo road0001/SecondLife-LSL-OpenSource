@@ -182,6 +182,21 @@ CAPTURE.LOAD.NOTECARD | file1 | 1
 CAPTURE.LOAD.NOTECARD | file1 | 0
 ```
 
+### 内存检测
+#### CAPTURE.MEMORY
+#### CAPTURE.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+CAPTURE.MEMORY
+CAPTURE.MEMORY.OUT
+// 回调：
+CAPTURE.EXEC | CAPTURE.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+CAPTURE MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示扫描菜单
 #### CAPTURE.MENU.SENSOR
 - 立即显示扫描玩家菜单。

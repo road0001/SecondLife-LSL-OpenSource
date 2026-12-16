@@ -116,6 +116,8 @@ Description: A better RLV management system, use link_message to operate RLV res
 ***更新记录***
 - 2.0.28 20261216
     - 加入RLV Sub接口。
+    - 加入内存检测功能。
+    - 优化内存占用。
 
 - 2.0.27 20261115
     - 加入更多RLV限制。
@@ -361,40 +363,40 @@ TODO:
 string userInfo(key user){
     return "secondlife:///app/agent/"+(string)user+"/inspect";
 }
-integer includes(string src, string target){
-    integer startPos = llSubStringIndex(src, target);
-    if(~startPos){
-        return TRUE;
-    }else{
-        return FALSE;
-    }
-}
+// integer includes(string src, string target){
+//     integer startPos = llSubStringIndex(src, target);
+//     if(~startPos){
+//         return TRUE;
+//     }else{
+//         return FALSE;
+//     }
+// }
 
 // string trim(string k){
 //     return llStringTrim(k, STRING_TRIM);
 // }
 
-list strSplit(string m, string sp){
-    list pl=llParseStringKeepNulls(m,[sp],[""]);
-    list temp=[];
-    integer i;
-    for(i=0; i<llGetListLength(pl); i++){
-        temp+=[llStringTrim(llList2String(pl, i), STRING_TRIM)];
-    }
-    return temp;
-}
+// list strSplit(string m, string sp){
+//     list pl=llParseStringKeepNulls(m,[sp],[""]);
+//     list temp=[];
+//     integer i;
+//     for(i=0; i<llGetListLength(pl); i++){
+//         temp+=[llStringTrim(llList2String(pl, i), STRING_TRIM)];
+//     }
+//     return temp;
+// }
 
 // string dataSplit=",";
-list data2RlvList(string d){
-    return strSplit(d, ",");
-}
-string list2RlvData(list d){
-    return llDumpList2String(d, ",");
-}
+// list data2RlvList(string d){
+//     return strSplit(d, ",");
+// }
+// string list2RlvData(list d){
+//     return llDumpList2String(d, ",");
+// }
 
-string list2Data(list d){
-    return llDumpList2String(d, ";");
-}
+// string list2Data(list d){
+//     return llDumpList2String(d, ";");
+// }
 
 /*
 设置RLV，参数：RLV指令，RLV值
@@ -422,8 +424,8 @@ integer executeRLV(string rlv, integer bool){
         }
         return bool;
     }
-    else if(includes(rlv, "HAS:")){ // executeRLV("HAS:@rlv1=n,rlv2=n", TRUE/FALSE);
-        list rlvList=data2RlvList(llList2String(llParseStringKeepNulls(rlv, [":"], [""]), 1));
+    else if(~llSubStringIndex(rlv, "HAS:")){ // executeRLV("HAS:@rlv1=n,rlv2=n", TRUE/FALSE);
+        list rlvList=llParseStringKeepNulls(llList2String(llParseStringKeepNulls(rlv, [":"], [""]), 1), [","], [""]);
         if(llGetListLength(rlvList)<1){
             return FALSE;
         }
@@ -435,8 +437,8 @@ integer executeRLV(string rlv, integer bool){
         }
         return TRUE;
     }
-    if(includes(rlv, ",")){ // 有多个RLV指令时，批量递归执行
-        list rlvList=data2RlvList(rlv);
+    if(~llSubStringIndex(rlv, ",")){ // 有多个RLV指令时，批量递归执行
+        list rlvList=llParseStringKeepNulls(rlv, [","], [""]);
         for(i=0; i<llGetListLength(rlvList); i++){
             executeRLV(llList2String(rlvList, i), bool);
         }
@@ -456,7 +458,7 @@ integer executeRLV(string rlv, integer bool){
             if(~rIndex){ // RLV生效时，如果列表中有，则先删除再添加，以确保先后顺序正确
                 executeRLVList=llDeleteSubList(executeRLVList, rIndex, rIndex);
             }
-            if(includes(rlv, "=n") || includes(rlv, "=add") || includes(rlv, "=force")){
+            if(~llSubStringIndex(rlv, "=n") || ~llSubStringIndex(rlv, "=add") || ~llSubStringIndex(rlv, "=force")){
                 executeRLVList+=[rlv];
             }
         }
@@ -558,7 +560,7 @@ list getRLVCmd(string name, integer includesIndex){
 integer applyRLVCmd(string name, integer bool, integer isChange, key user){
     list curRlvCmd=getRLVCmd(name, TRUE); // [name, rlvs, class, enabled, index]
     if(llGetListLength(curRlvCmd)>0){
-        list curRlvList=data2RlvList(llList2String(curRlvCmd, 1));
+        list curRlvList=llParseStringKeepNulls(llList2String(curRlvCmd, 1), [","], [""]);
         integer curBool=llList2Integer(curRlvCmd, 3);
         integer curIndex=llList2Integer(curRlvCmd, 4);
         if(bool<0){
@@ -608,7 +610,7 @@ integer applyRLVCmd(string name, integer bool, integer isChange, key user){
                 if(isChange==TRUE && rejectGroupType>0){
                     integer i;
                     for(i=1; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // name, >rlvs<, class, enabled
-                        if(includes(llList2String(rlvCmdList, i), llGetSubString(curRlv, 1, -1)) && llList2Integer(rlvCmdList, i+2)==TRUE){
+                        if(~llSubStringIndex(llList2String(rlvCmdList, i), llGetSubString(curRlv, 1, -1)) && llList2Integer(rlvCmdList, i+2)==TRUE){
                             if(rejectGroupType==1){ // _模式，将其关闭
                                 applyRLVCmd(llList2String(rlvCmdList, i-1), FALSE, TRUE, user);
                             }else if(rejectGroupType==2){ //+模式，只改状态不关闭
@@ -704,7 +706,7 @@ showRLVMenu(string parent, key user){
     if(llGetListLength(rlvClass)<=1){
         showRLVSubMenu(parent, curClass, user);
     }else{
-        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+rlvMenuName+"|"+"RLV Menu"+"|"+list2Data(rlvClass)+"|"+parent, user);
+        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+rlvMenuName+"|"+"RLV Menu"+"|"+llDumpList2String(rlvClass, ";")+"|"+parent, user);
     }
 }
 
@@ -727,7 +729,7 @@ showRLVSubMenu(string parent, string class, key user){
             rlvList+=["["+(string)curEnabled+"]"+curName];
         }
     }
-    rlvSubMenuList="MENU.REG.OPEN|"+rlvSubMenuName+"|"+rlvSubDesc+"|"+list2Data(rlvList)+"|"+parent;
+    rlvSubMenuList="MENU.REG.OPEN|"+rlvSubMenuName+"|"+rlvSubDesc+"|"+llDumpList2String(rlvList, ";")+"|"+parent;
     llMessageLinked(LINK_SET, MENU_MSG_NUM, rlvSubMenuList, user);
 }
 
@@ -780,7 +782,7 @@ default{
     listen(integer channel, string name, key user, string message){
         // Rez模式与Relay的交互
         if(RLV_MODE>0 && channel==RLVRS){
-            list dataList=data2RlvList(message); // header,uuid,main,ext
+            list dataList=llParseStringKeepNulls(message, [","], [""]); // header,uuid,main,ext
             string cmdHeader=llList2String(dataList, 0);
             key    cmdUuid=llList2Key(dataList, 1);
             string cmdMain=llList2String(dataList, 2);
@@ -813,7 +815,7 @@ default{
             }
 
             if(llGetListLength(replyList)>0){
-                llSay(RLVRS,list2RlvData(replyList));
+                llSay(RLVRS,llDumpList2String(replyList, ","));
             }
         }
     }
@@ -848,376 +850,375 @@ default{
         if(num!=RLV_MSG_NUM && num!=MENU_MSG_NUM){
             return;
         }
-        list bundleMsgList=strSplit(msg, "&&");
-        list resultList=[];
-        integer bundleMsgCount=llGetListLength(bundleMsgList);
-        integer mi;
-        for(mi=0; mi<bundleMsgCount; mi++){
-            string str=llList2String(bundleMsgList, mi);
-            if(!includes(str, "RLV") && !includes(str, "MENU.ACTIVE")){
-                return;
+
+        list msgList=llParseStringKeepNulls(msg, ["|"], [""]);
+        string msgHeader=llList2String(msgList, 0);
+        list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
+
+        string headerMain=llList2String(msgHeaderGroup, 0);
+        string headerSub=llList2String(msgHeaderGroup, 1);
+        string headerExt=llList2String(msgHeaderGroup, 2);
+
+        string msgName=llList2String(msgList, 1);
+        string msgSub=llList2String(msgList, 2);
+        string msgExt=llList2String(msgList, 3);
+        string msgExt2=llList2String(msgList, 4);
+
+        if(headerMain=="RLV" && headerSub!="EXEC"){
+            string result="";
+            /*
+            注册RLV组，格式：标头 | RLV名 | RLV1, RLV2, ... | RLV类别（可选） | 是否自动启用
+            如果RLV类别为空，则注册为野RLV组，不会出现在菜单中。
+            RLV.REG | RLVName | RLV1, RLV2, RLV3, ...
+            RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1
+            RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1 | 0
+            RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1 | 1
+            RLV执行后，会发送执行结果回调，格式：
+            RLV.EXEC | RLV.REG.APPLY | 1 // 1=成功，0=失败，或其他结果字符串
+            */
+            if(headerSub=="REG" || headerSub=="REGIST"){
+                result=msgName+"|"+(string)setRLVCmd(msgName, msgSub, msgExt, (integer)msgExt2);
+                if((integer)msgExt2==TRUE){
+                    applyRLVCmd(msgName, (integer)msgExt2, TRUE, user);
+                }
             }
-            list msgList=strSplit(str, "|");
-            string msgHeader=llList2String(msgList, 0);
-            list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
-
-            string headerMain=llList2String(msgHeaderGroup, 0);
-            string headerSub=llList2String(msgHeaderGroup, 1);
-            string headerExt=llList2String(msgHeaderGroup, 2);
-
-            string msgName=llList2String(msgList, 1);
-            string msgSub=llList2String(msgList, 2);
-            string msgExt=llList2String(msgList, 3);
-            string msgExt2=llList2String(msgList, 4);
-
-            if(headerMain=="RLV" && headerSub!="EXEC"){
-                string result="";
-                /*
-                注册RLV组，格式：标头 | RLV名 | RLV1, RLV2, ... | RLV类别（可选） | 是否自动启用
-                如果RLV类别为空，则注册为野RLV组，不会出现在菜单中。
-                RLV.REG | RLVName | RLV1, RLV2, RLV3, ...
-                RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1
-                RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1 | 0
-                RLV.REGIST | RLVName | RLV1, RLV2, RLV3, ... | Class 1 | 1
-                RLV执行后，会发送执行结果回调，格式：
-                RLV.EXEC | RLV.REG.APPLY | 1 // 1=成功，0=失败，或其他结果字符串
-                */
-                if(headerSub=="REG" || headerSub=="REGIST"){
-                    result=msgName+"|"+(string)setRLVCmd(msgName, msgSub, msgExt, (integer)msgExt2);
-                    if((integer)msgExt2==TRUE){
-                        applyRLVCmd(msgName, (integer)msgExt2, TRUE, user);
+            /*
+            应用已注册的RLV组
+            RLV组名 | 开关 | 是否更改状态
+            RLV.APPLY | RLVName | -1
+            RLV.APPLY | RLVName | 1
+            RLV.APPLY | RLVName | 0
+            RLV.APPLY | RLVName | 1 | 0
+            应用全部的RLV组
+            RLV.APPLY.ALL
+            RLV.APPLY.ALL | | 1
+            RLV.APPLY.ALL | Class
+            RLV.APPLY.ALL | Class | 1
+            */
+            else if(headerSub=="APPLY"){
+                if(headerExt==""){
+                    if(msgSub==""){ // 开关为空时，默认为切换
+                        msgSub="-1";
                     }
-                }
-                /*
-                应用已注册的RLV组
-                RLV组名 | 开关 | 是否更改状态
-                RLV.APPLY | RLVName | -1
-                RLV.APPLY | RLVName | 1
-                RLV.APPLY | RLVName | 0
-                RLV.APPLY | RLVName | 1 | 0
-                应用全部的RLV组
-                RLV.APPLY.ALL
-                RLV.APPLY.ALL | | 1
-                RLV.APPLY.ALL | Class
-                RLV.APPLY.ALL | Class | 1
-                */
-                else if(headerSub=="APPLY"){
-                    if(headerExt==""){
-                        if(msgSub==""){ // 开关为空时，默认为切换
-                            msgSub="-1";
-                        }
-                        if(msgExt==""){ // 更改状态为空时，默认更改
-                            msgExt="1";
-                        }
-                        result=msgName+"|"+(string)applyRLVCmd(msgName, (integer)msgSub, (integer)msgExt, user); // applyRLVCmd的回调仅限主动调用时触发，防止数量过多排队。
+                    if(msgExt==""){ // 更改状态为空时，默认更改
+                        msgExt="1";
                     }
-                    else if(headerExt=="ALL"){
-                        if(msgSub==""){ // 开关为空时，默认为生效
-                            msgSub="1";
-                        }
-                        applyAllEnabledRLVCmd(msgName,(integer)msgSub,user);
+                    result=msgName+"|"+(string)applyRLVCmd(msgName, (integer)msgSub, (integer)msgExt, user); // applyRLVCmd的回调仅限主动调用时触发，防止数量过多排队。
+                }
+                else if(headerExt=="ALL"){
+                    if(msgSub==""){ // 开关为空时，默认为生效
+                        msgSub="1";
                     }
+                    applyAllEnabledRLVCmd(msgName,(integer)msgSub,user);
                 }
+            }
+            /*
+            移除RLV组
+            移除RLV组时，还会取消此组内的RLV限制。
+            RLV.REM | RLVName
+            RLV.REMOVE | RLVName
+            */
+            else if(headerSub=="REM" || headerSub=="REMOVE"){
+                applyRLVCmd(msgName, FALSE, FALSE, user); // 移除前，解锁，但无须更改状态
+                result=msgName+"|"+(string)removeRLVCmd(msgName);
+            }
+            else if(headerSub=="CLEAR"){
                 /*
-                移除RLV组
-                移除RLV组时，还会取消此组内的RLV限制。
-                RLV.REM | RLVName
-                RLV.REMOVE | RLVName
+                清空所有RLV组
+                RLV.CLEAR
                 */
-                else if(headerSub=="REM" || headerSub=="REMOVE"){
-                    applyRLVCmd(msgName, FALSE, FALSE, user); // 移除前，解锁，但无须更改状态
-                    result=msgName+"|"+(string)removeRLVCmd(msgName);
+                if(headerExt==""){
+                    rlvCmdList=[];
+                    result="";
                 }
-                else if(headerSub=="CLEAR"){
-                    /*
-                    清空所有RLV组
-                    RLV.CLEAR
-                    */
-                    if(headerExt==""){
+            }
+            else if(headerSub=="LOCK"){
+                /*
+                锁定/解锁
+                RLV.LOCK | -1
+                RLV.LOCK | 1
+                RLV.LOCK | 0
+                */
+                setLock((integer)msgName, user);
+                result=llDumpList2String([isLocked, lockUser], ";");
+            }
+            /*
+            捕获玩家
+            RLV.CAPTURE | UUID | 1
+            */
+            else if(headerSub=="CAPTURE"){
+                // result=(string)captureVictim((key)msgName);
+                if(RLV_MODE<=0){
+                    result=msgName+"|"+(string)FALSE;
+                }else{
+                    VICTIM_UUID=(key)msgName;
+                    if((integer)msgSub==TRUE){
+                        executeRLV("sit:"+(string)llGetKey()+"=force", TRUE);
+                    }
+                    // applyAllEnabledRLVCmd("",TRUE);
+                    result=msgName+"|"+(string)TRUE;
+                }
+            }
+            else if(headerSub=="LOAD"){
+                /*
+                读取RLV记事卡（将覆盖现有的RLV数据）
+                RLV.LOAD | rlv1
+                返回：
+                RLV.EXEC | RLV.LOAD | 1
+                */
+                standalone=FALSE;
+                if(headerExt==""){
+                    // result=(string)readRLVNotecards(msgName);
+                    readRLVLine=0;
+                    curRLVName=msgName;
+                    readRLVName=rlvHeader+msgName;
+                    curRLVClass="";
+                    if (llGetInventoryType(readRLVName) == INVENTORY_NOTECARD) {
+                        llOwnerSay("Begin reading RLV restraints: "+msgName);
                         rlvCmdList=[];
-                        result="";
-                    }
-                }
-                else if(headerSub=="LOCK"){
-                    /*
-                    锁定/解锁
-                    RLV.LOCK | -1
-                    RLV.LOCK | 1
-                    RLV.LOCK | 0
-                    */
-                    setLock((integer)msgName, user);
-                    result=list2Data([isLocked, lockUser]);
-                }
-                /*
-                捕获玩家
-                RLV.CAPTURE | UUID | 1
-                */
-                else if(headerSub=="CAPTURE"){
-                    // result=(string)captureVictim((key)msgName);
-                    if(RLV_MODE<=0){
-                        result=msgName+"|"+(string)FALSE;
+                        readRLVQuery=llGetNotecardLine(readRLVName, readRLVLine); // 通过给readRLVQuery赋llGetNotecardLine的key，从而触发datasever事件
+                        // 后续功能交给下方datasever处理
+                        result=(string)TRUE;
                     }else{
-                        VICTIM_UUID=(key)msgName;
-                        if((integer)msgSub==TRUE){
-                            executeRLV("sit:"+(string)llGetKey()+"=force", TRUE);
+                        llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.LOAD.NOTECARD|"+msgName+"|"+(string)llGetListLength(rlvCmdList), NULL_KEY); // RLV成功读取记事卡后回调
+                        if(llGetAttached()){
+                            applyAllEnabledRLVCmd("",TRUE,user);
                         }
-                        // applyAllEnabledRLVCmd("",TRUE);
-                        result=msgName+"|"+(string)TRUE;
-                    }
-                }
-                else if(headerSub=="LOAD"){
-                    /*
-                    读取RLV记事卡（将覆盖现有的RLV数据）
-                    RLV.LOAD | rlv1
-                    返回：
-                    RLV.EXEC | RLV.LOAD | 1
-                    */
-                    standalone=FALSE;
-                    if(headerExt==""){
-                        // result=(string)readRLVNotecards(msgName);
-                        readRLVLine=0;
-                        curRLVName=msgName;
-                        readRLVName=rlvHeader+msgName;
-                        curRLVClass="";
-                        if (llGetInventoryType(readRLVName) == INVENTORY_NOTECARD) {
-                            llOwnerSay("Begin reading RLV restraints: "+msgName);
-                            rlvCmdList=[];
-                            readRLVQuery=llGetNotecardLine(readRLVName, readRLVLine); // 通过给readRLVQuery赋llGetNotecardLine的key，从而触发datasever事件
-                            // 后续功能交给下方datasever处理
-                            result=(string)TRUE;
-                        }else{
-                            llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.LOAD.NOTECARD|"+msgName+"|"+(string)llGetListLength(rlvCmdList), NULL_KEY); // RLV成功读取记事卡后回调
-                            if(llGetAttached()){
-                                applyAllEnabledRLVCmd("",TRUE,user);
-                            }
-                            result=(string)FALSE;
-                        }
-                    }
-                    /*
-                    读取RLV记事卡列表
-                    RLV.LOAD.LIST
-                    返回：
-                    RLV.EXEC | RLV.LOAD.LIST | rlv1; rlv2; rlv3; ...
-                    */
-                    else if(headerExt=="LIST"){
-                        // result=(string)list2RlvData(getRLVNotecards());
-                        list rlvList=[];
-                        integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
-                        integer i;
-                        for (i=0; i<count; i++){
-                            string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
-                            if(llGetSubString(notecardName, 0, llStringLength(rlvHeader)-1)==rlvHeader){
-                                rlvList+=[llGetSubString(notecardName, llStringLength(rlvHeader), -1)];
-                            }
-                        }
-                        result=(string)list2Data(rlvList);
-                    }
-                }
-                else if(headerSub=="GET"){
-                    /*
-                    获取RLV组中的RLV指令
-                    RLV.GET | RLVName
-                    返回：
-                    RLV.EXEC | RLV.GET | RLVName; RLV1, RLV2, RLV3; RLVClass; RLVEnabled
-                    */
-                    if(headerExt==""){
-                        result=list2Data(getRLVCmd(msgName, FALSE));
-                    }
-                    else if(headerExt=="READY"){
-                        standalone=FALSE;
-                        llMessageLinked(LINK_THIS, RLV_MSG_NUM, "RLV.READY", NULL_KEY);
-                    }
-                    /*
-                    获取RLV类别，或指定RLV类别中的RLV组
-                    RLV.GET.CLASS
-                    RLV.GET.CLASS | Class
-                    返回：
-                    RLV.EXEC | RLV.GET.CLASS | | Class1; Class2; ...
-                    RLV.EXEC | RLV.GET.CLASS | Class | RLVName1; RLVEnabled1; RLVName2; RLVEnabled2; ...
-                    */
-                    if(headerExt=="CLASS"){
-                        integer r;
-                        list curRlvClass=[];
-                        string curClass="EMPTY_CLASS";
-                        for(r=0; r<llGetListLength(rlvCmdList); r++){
-                            if(llList2String(rlvCmdList, r+2) == msgName && msgName!=""){
-                                curRlvClass+=[llList2String(rlvCmdList, r), llList2String(rlvCmdList, r+3)];
-                            }else if(msgName==""){
-                                if(curClass!=llList2String(rlvCmdList, r+2)){
-                                    curClass=llList2String(rlvCmdList, r+2);
-                                    curRlvClass+=[curClass];
-                                }
-                            }
-                        }
-                        result=msgName+"|"+list2Data(curRlvClass);
-                    }
-                    /*
-                    获取锁定状态
-                    RLV.GET.LOCK
-                    返回：
-                    RLV.EXEC | RLV.GET.LOCK | 1; UUID
-                    */
-                    else if(headerExt=="LOCK"){
-                        result=list2Data([isLocked, lockUser]);
-                    }
-                    /*
-                    获取捕获状态
-                    RLV.GET.CAPTURE | UUID
-                    */
-                    else if(headerExt=="CAPTURE"){
-                        // result=(string)isCaptureVictim((key)msgName);
-                        if(VICTIM_UUID==NULL_KEY){
-                            result=(string)FALSE;
-                        }
-                        if(VICTIM_UUID == (key)msgName && executeRLV("HAS:sit:"+(string)llGetKey()+"=force", FALSE)){
-                            result=(string)TRUE;
-                        }else{
-                            result=(string)FALSE;
-                        }
-                    }
-                    /*
-                    获取已捕获玩家的UUID
-                    RLV.GET.CAPTUREID
-                    */
-                    else if(headerExt=="CAPTUREID"){
-                        // result=(string)getCaptureVictim();
-                        if(VICTIM_UUID != NULL_KEY && executeRLV("HAS:sit:"+(string)llGetKey()+"=force", FALSE)){
-                            result=(string)VICTIM_UUID;
-                        }else{
-                            result=(string)NULL_KEY;
-                        }
-                    }
-                    /*
-                    获取RLV状态（RLV指令或当前RLV限制）
-                    RLV.GET.STATUS | @RLV1, @RLV2, @RLV3
-                    RLV.GET.STATUS
-                    返回：
-                    RLV.EXEC | RLV.GET.STATUS | 1
-                    RLV.EXEC | RLV.GET.STATUS | rlv1=n, rlv2=n
-                    */
-                    else if(headerExt=="STATUS"){
-                        if(msgName==""){
-                            result=list2RlvData(executeRLVList);
-                        }else{
-                            result=(string)executeRLV("HAS:"+msgName, FALSE);
-                        }
-                    }
-                    /*
-                    获取RLV锁与限制联动状态
-                    RLV.GET.CONNECT
-                    返回：
-                    RLV.EXEC | RLV.GET.CONNECT | 1
-                    */
-                    else if(headerExt=="CONNECT"){
-                        result=(string)lockRLVConnect;
-                    }
-                }
-                else if(headerSub=="SET"){
-                    /*
-                    设置RLV锁与限制联动状态
-                    RLV.SET.CONNECT | 1
-                    */
-                    if(headerExt=="CONNECT"){
-                        lockRLVConnect=(integer)msgName;
-                        result=(string)lockRLVConnect;
+                        result=(string)FALSE;
                     }
                 }
                 /*
-                直接执行RLV指令（@开头的RLV指令，可以不加@，用逗号分隔多条指令，如@detach=n,fly=n,unsit=n）
-                不带参数时，一键执行当前存在的所有限制（runRLV()）
-                RLV.RUN.TEMP为临时执行RLV指令（不记录）
-                RLV.RUN
-                RLV.RUN | RLV1, RLV2, RLV3, ...
-                RLV.RUN.TEMP | RLV1, RLV2, RLV3, ...
+                读取RLV记事卡列表
+                RLV.LOAD.LIST
+                返回：
+                RLV.EXEC | RLV.LOAD.LIST | rlv1; rlv2; rlv3; ...
                 */
-                else if(headerSub=="RUN"){
-                    if(headerExt==""){
-                        if(msgName!=""){
-                            result=(string)executeRLV(msgName, TRUE);
-                        }else{
-                            result=(string)executeRLV("ALL", FALSE);
+                else if(headerExt=="LIST"){
+                    // result=(string)list2RlvData(getRLVNotecards());
+                    list rlvList=[];
+                    integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
+                    integer i;
+                    for (i=0; i<count; i++){
+                        string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
+                        if(llGetSubString(notecardName, 0, llStringLength(rlvHeader)-1)==rlvHeader){
+                            rlvList+=[llGetSubString(notecardName, llStringLength(rlvHeader), -1)];
                         }
                     }
-                    else if(headerExt=="TEMP"){
-                        if(msgName!=""){
-                            result=(string)executeRLV(msgName, FALSE);
-                        }
-                    }
-                }
-                /*
-                显示RLV菜单
-                RLV.MENU | 上级菜单名
-                无返回
-                */
-                else if(headerSub=="MENU"){
-                    showRLVMenu(msgName, user);
-                    // if(rlvClassCount<=1){
-                    //     showRLVSubMenu(msgName, llList2String(rlvCmdList, 2), user);
-                    // }else{
-                    //     showRLVMenu(msgName, user);
-                    // }
-                }
-                if(result!=""){
-                    list rlvExeResult=[
-                        "RLV.EXEC", msgHeader, result
-                    ];
-                    resultList+=[llDumpList2String(rlvExeResult, "|")];
+                    result=(string)llDumpList2String(rlvList, ";");
                 }
             }
-            else if(llGetSubString(str, 0, 4) == "MENU." && includes(str, "ACTIVE")) {
-                if(msgSub==rlvMenuText){
-                    showRLVMenu(msgName, user);
-                    // if(rlvClassCount<=1){
-                    //     showRLVSubMenu(msgName, llList2String(rlvCmdList, 2), user);
-                    // }else{
-                    //     showRLVMenu(msgName, user);
-                    // }
+            else if(headerSub=="GET"){
+                /*
+                获取RLV组中的RLV指令
+                RLV.GET | RLVName
+                返回：
+                RLV.EXEC | RLV.GET | RLVName; RLV1, RLV2, RLV3; RLVClass; RLVEnabled
+                */
+                if(headerExt==""){
+                    result=llDumpList2String(getRLVCmd(msgName, FALSE), ";");
                 }
-                else if(msgName==rlvMenuName && msgSub!=""){ // MENU.ACTIVE | Class | Class1
-                    showRLVSubMenu(rlvMenuName, msgSub, user);
+                else if(headerExt=="READY"){
+                    standalone=FALSE;
+                    llMessageLinked(LINK_THIS, RLV_MSG_NUM, "RLV.READY", NULL_KEY);
                 }
-                else if(msgName==rlvSubMenuName && msgSub!=""){ // MENU.ACTIVE | Class1 | [1]RLV1
-                    integer applyResult;
-                    if(msgSub=="[ALL]"){
-                        integer i;
-                        integer allEnabled=FALSE;
-                        for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // 第一次循环，确定开关状态。只要有一个开着，那就是开，否则就是关。主要是解决互斥锁导致的ALL只能开不能关的bug
-                            if(llList2String(rlvCmdList, i+2) == curRlvSubMenu){
-                                if(allEnabled==FALSE){
-                                    allEnabled=llList2Integer(rlvCmdList, i+3);
-                                }
+                /*
+                获取RLV类别，或指定RLV类别中的RLV组
+                RLV.GET.CLASS
+                RLV.GET.CLASS | Class
+                返回：
+                RLV.EXEC | RLV.GET.CLASS | | Class1; Class2; ...
+                RLV.EXEC | RLV.GET.CLASS | Class | RLVName1; RLVEnabled1; RLVName2; RLVEnabled2; ...
+                */
+                if(headerExt=="CLASS"){
+                    integer r;
+                    list curRlvClass=[];
+                    string curClass="EMPTY_CLASS";
+                    for(r=0; r<llGetListLength(rlvCmdList); r++){
+                        if(llList2String(rlvCmdList, r+2) == msgName && msgName!=""){
+                            curRlvClass+=[llList2String(rlvCmdList, r), llList2String(rlvCmdList, r+3)];
+                        }else if(msgName==""){
+                            if(curClass!=llList2String(rlvCmdList, r+2)){
+                                curClass=llList2String(rlvCmdList, r+2);
+                                curRlvClass+=[curClass];
                             }
                         }
-                        for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // 第二次循环，执行全部开关限制
-                            if(llList2String(rlvCmdList, i+2) == curRlvSubMenu){
-                                applyResult=applyRLVCmd(llList2String(rlvCmdList, i), !allEnabled, TRUE, user);
-                            }
-                        }
+                    }
+                    result=msgName+"|"+llDumpList2String(curRlvClass, ";");
+                }
+                /*
+                获取锁定状态
+                RLV.GET.LOCK
+                返回：
+                RLV.EXEC | RLV.GET.LOCK | 1; UUID
+                */
+                else if(headerExt=="LOCK"){
+                    result=llDumpList2String([isLocked, lockUser], ";");
+                }
+                /*
+                获取捕获状态
+                RLV.GET.CAPTURE | UUID
+                */
+                else if(headerExt=="CAPTURE"){
+                    // result=(string)isCaptureVictim((key)msgName);
+                    if(VICTIM_UUID==NULL_KEY){
+                        result=(string)FALSE;
+                    }
+                    if(VICTIM_UUID == (key)msgName && executeRLV("HAS:sit:"+(string)llGetKey()+"=force", FALSE)){
+                        result=(string)TRUE;
                     }else{
-                        applyResult=applyRLVCmd(msgSub, -1, TRUE, user);
+                        result=(string)FALSE;
                     }
-                    string onOff="OFF";
-                    if(applyResult>=1){
-                        onOff="ON";
-                    }
-                    resultList+=[applyResult];
-                    if(VICTIM_UUID==NULL_KEY && RLV_MODE==0){ // 穿戴模式
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff, llGetOwner());
-                        if(user != llGetOwner()){
-                            llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%4%'s %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff+";"+userInfo(llGetOwner()), user);
-                        }
-                    }else if(VICTIM_UUID!=NULL_KEY){ // REZ模式
-                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff, VICTIM_UUID);
-                        if(VICTIM_UUID != user){
-                            llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%4%'s %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff+";"+userInfo(VICTIM_UUID), user);
-                        }
-                    }
-                    showRLVSubMenu(rlvParentMenuName, curRlvSubMenu, user);
                 }
+                /*
+                获取已捕获玩家的UUID
+                RLV.GET.CAPTUREID
+                */
+                else if(headerExt=="CAPTUREID"){
+                    // result=(string)getCaptureVictim();
+                    if(VICTIM_UUID != NULL_KEY && executeRLV("HAS:sit:"+(string)llGetKey()+"=force", FALSE)){
+                        result=(string)VICTIM_UUID;
+                    }else{
+                        result=(string)NULL_KEY;
+                    }
+                }
+                /*
+                获取RLV状态（RLV指令或当前RLV限制）
+                RLV.GET.STATUS | @RLV1, @RLV2, @RLV3
+                RLV.GET.STATUS
+                返回：
+                RLV.EXEC | RLV.GET.STATUS | 1
+                RLV.EXEC | RLV.GET.STATUS | rlv1=n, rlv2=n
+                */
+                else if(headerExt=="STATUS"){
+                    if(msgName==""){
+                        result=llDumpList2String(executeRLVList, ",");
+                    }else{
+                        result=(string)executeRLV("HAS:"+msgName, FALSE);
+                    }
+                }
+                /*
+                获取RLV锁与限制联动状态
+                RLV.GET.CONNECT
+                返回：
+                RLV.EXEC | RLV.GET.CONNECT | 1
+                */
+                else if(headerExt=="CONNECT"){
+                    result=(string)lockRLVConnect;
+                }
+            }
+            else if(headerSub=="SET"){
+                /*
+                设置RLV锁与限制联动状态
+                RLV.SET.CONNECT | 1
+                */
+                if(headerExt=="CONNECT"){
+                    lockRLVConnect=(integer)msgName;
+                    result=(string)lockRLVConnect;
+                }
+            }
+            /*
+            直接执行RLV指令（@开头的RLV指令，可以不加@，用逗号分隔多条指令，如@detach=n,fly=n,unsit=n）
+            不带参数时，一键执行当前存在的所有限制（runRLV()）
+            RLV.RUN.TEMP为临时执行RLV指令（不记录）
+            RLV.RUN
+            RLV.RUN | RLV1, RLV2, RLV3, ...
+            RLV.RUN.TEMP | RLV1, RLV2, RLV3, ...
+            */
+            else if(headerSub=="RUN"){
+                if(headerExt==""){
+                    if(msgName!=""){
+                        result=(string)executeRLV(msgName, TRUE);
+                    }else{
+                        result=(string)executeRLV("ALL", FALSE);
+                    }
+                }
+                else if(headerExt=="TEMP"){
+                    if(msgName!=""){
+                        result=(string)executeRLV(msgName, FALSE);
+                    }
+                }
+            }
+            /*
+            获取内存占用信息
+            RLV.MEMORY
+            RLV.MEMORY.OUT
+            返回：
+            RLV.EXEC | RLV.MEMORY | 已用内存; 空闲内存; 可用内存
+            RLV MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
+            /*
+            显示RLV菜单
+            RLV.MENU | 上级菜单名
+            无返回
+            */
+            else if(headerSub=="MENU"){
+                showRLVMenu(msgName, user);
+                // if(rlvClassCount<=1){
+                //     showRLVSubMenu(msgName, llList2String(rlvCmdList, 2), user);
+                // }else{
+                //     showRLVMenu(msgName, user);
+                // }
+            }
+            if(result!=""){
+                llMessageLinked(LINK_SET, RLV_MSG_NUM, headerMain+".EXEC|"+msgHeader+"|"+result, user); // RLV处理完成后的回调
             }
         }
-        if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, RLV_MSG_NUM, llDumpList2String(resultList, "&&"), user); // RLV处理完成后的回调
+        else if(headerMain=="MENU" && headerSub=="ACTIVE"){
+            if(msgSub==rlvMenuText){
+                showRLVMenu(msgName, user);
+                // if(rlvClassCount<=1){
+                //     showRLVSubMenu(msgName, llList2String(rlvCmdList, 2), user);
+                // }else{
+                //     showRLVMenu(msgName, user);
+                // }
+            }
+            else if(msgName==rlvMenuName && msgSub!=""){ // MENU.ACTIVE | Class | Class1
+                showRLVSubMenu(rlvMenuName, msgSub, user);
+            }
+            else if(msgName==rlvSubMenuName && msgSub!=""){ // MENU.ACTIVE | Class1 | [1]RLV1
+                integer applyResult;
+                if(msgSub=="[ALL]"){
+                    integer i;
+                    integer allEnabled=FALSE;
+                    for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // 第一次循环，确定开关状态。只要有一个开着，那就是开，否则就是关。主要是解决互斥锁导致的ALL只能开不能关的bug
+                        if(llList2String(rlvCmdList, i+2) == curRlvSubMenu){
+                            if(allEnabled==FALSE){
+                                allEnabled=llList2Integer(rlvCmdList, i+3);
+                            }
+                        }
+                    }
+                    for(i=0; i<llGetListLength(rlvCmdList); i+=rlvCmdLength){ // 第二次循环，执行全部开关限制
+                        if(llList2String(rlvCmdList, i+2) == curRlvSubMenu){
+                            applyResult=applyRLVCmd(llList2String(rlvCmdList, i), !allEnabled, TRUE, user);
+                        }
+                    }
+                }else{
+                    applyResult=applyRLVCmd(msgSub, -1, TRUE, user);
+                }
+                string onOff="OFF";
+                if(applyResult>=1){
+                    onOff="ON";
+                }
+                // resultList+=[applyResult];
+                if(VICTIM_UUID==NULL_KEY && RLV_MODE==0){ // 穿戴模式
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff, llGetOwner());
+                    if(user != llGetOwner()){
+                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%4%'s %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff+";"+userInfo(llGetOwner()), user);
+                    }
+                }else if(VICTIM_UUID!=NULL_KEY){ // REZ模式
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Your %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff, VICTIM_UUID);
+                    if(VICTIM_UUID != user){
+                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%4%'s %1% - %2% restrictions is set to %3%.%%;"+curRlvSubMenu+";"+msgSub+";"+onOff+";"+userInfo(VICTIM_UUID), user);
+                    }
+                }
+                showRLVSubMenu(rlvParentMenuName, curRlvSubMenu, user);
+            }
         }
         // llSleep(0.01);
         // llOwnerSay("RLV Memory Used: "+(string)llGetUsedMemory()+"/"+(string)(65536-llGetUsedMemory())+" Free: "+(string)llGetFreeMemory());

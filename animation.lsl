@@ -29,6 +29,10 @@ Author: JMRY
 Description: A better animation control system, use link_message to operate animations.
 
 ***更新记录***
+- 1.3.5 20261216
+    - 加入内存检测功能。
+    - 优化内存占用。
+
 - 1.3.4 20261207
     - 加入多个动画同时播放功能。
 
@@ -136,15 +140,15 @@ TODO:
 //     return llStringTrim(k, STRING_TRIM);
 // }
 
-list strSplit(string m, string sp){
-    list pl=llParseStringKeepNulls(m,[sp],[""]);
-    list temp=[];
-    integer i;
-    for(i=0; i<llGetListLength(pl); i++){
-        temp+=[llStringTrim(llList2String(pl, i), STRING_TRIM)];
-    }
-    return temp;
-}
+// list strSplit(string m, string sp){
+//     list pl=llParseStringKeepNulls(m,[sp],[""]);
+//     list temp=[];
+//     integer i;
+//     for(i=0; i<llGetListLength(pl); i++){
+//         temp+=[llStringTrim(llList2String(pl, i), STRING_TRIM)];
+//     }
+//     return temp;
+// }
 // string strJoin(list m, string sp){
 //     return llDumpList2String(m, sp);
 // }
@@ -169,9 +173,9 @@ list strSplit(string m, string sp){
 // list data2List(string d){
 //     return strSplit(d, ";");
 // }
-string list2Data(list d){
-    return llDumpList2String(d, ";");
-}
+// string list2Data(list d){
+//     return llDumpList2String(d, ";");
+// }
 // string list2RlvData(list d){
 //     return strJoin(d, ",");
 // }
@@ -201,7 +205,7 @@ integer playAnimationByName(string name){
 list getAnimationParamsByName(string name){
     integer rIndex=llListFindList(animConfigList, [name]);
     if(~rIndex){
-        return strSplit(llList2String(animConfigList, rIndex+1), ";");
+        return llParseStringKeepNulls(llList2String(animConfigList, rIndex+1), ['";"'], [""]);
     }
     return [];
 }
@@ -211,7 +215,7 @@ integer playAnimationByParams(string params, string name){
     if(params){
         curPlayingAnimName=name;
         curPlayingAnimParams=params;
-        list animParams=strSplit(params, ";");
+        list animParams=llParseStringKeepNulls(params, [";"], [""]);
         // animName;interval;floatHeight;Adjust;MultiPlayer;Ext3...
         playAnimInterval=(float)llList2String(animParams, 1);
         if(playAnimInterval<=0.0){ // 重播间隔小于等于0时，说明参数解析错误，因此将其修正。
@@ -281,41 +285,55 @@ integer playAnimation(string name, integer stop){
     return playAnimationFlag;
 }
 
-integer stopAnimation(integer bool){
-    if(animPlayer==NULL_KEY) return FALSE;
-    if(lastPlayAnimMultiPlayer==TRUE && lastPlayAnimMultiPlayerId!=NULL_KEY && playAnimationFlag>=TRUE){ // 多人动画必须先申请权限再重置flag
-        llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
-        llRequestPermissions(lastPlayAnimMultiPlayerId,PERMISSION_TRIGGER_ANIMATION);
-    }else{
-        llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
-    }
-    playAnimationFlag=FALSE;
-    if(bool==TRUE){
-        curPlayingAnimName="";
-        curPlayingAnimParams="";
-        curPlayingAnimFileName="";
-        integer i;
-        for(i=1; i<llGetListLength(multiAnimsPlaying); i+=2){
-            integer curMulPlaying=llList2Integer(multiAnimsPlaying, i);
-            if(curMulPlaying==TRUE){
-                multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [FALSE], i, i);
+integer stopAnimation(string type, integer bool){
+    if(type==""){
+        if(animPlayer==NULL_KEY) return FALSE;
+        if(lastPlayAnimMultiPlayer==TRUE && lastPlayAnimMultiPlayerId!=NULL_KEY && playAnimationFlag>=TRUE){ // 多人动画必须先申请权限再重置flag
+            llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
+            llRequestPermissions(lastPlayAnimMultiPlayerId,PERMISSION_TRIGGER_ANIMATION);
+        }else{
+            llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
+        }
+        playAnimationFlag=FALSE;
+        if(bool==TRUE){
+            curPlayingAnimName="";
+            curPlayingAnimParams="";
+            curPlayingAnimFileName="";
+            integer i;
+            for(i=1; i<llGetListLength(multiAnimsPlaying); i+=2){
+                integer curMulPlaying=llList2Integer(multiAnimsPlaying, i);
+                if(curMulPlaying==TRUE){
+                    multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [FALSE], i, i);
+                }
             }
         }
+        return playAnimationFlag;
+    }else if(type=="all"){
+        if(animPlayer==NULL_KEY) return FALSE;
+        playAnimationFlag=-1;
+        if(bool==TRUE){
+            curPlayingAnimName="";
+            curPlayingAnimParams="";
+            curPlayingAnimFileName="";
+        }
+        llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
+        return playAnimationFlag;
+    }else{
+        return playAnimationFlag;
     }
-    return playAnimationFlag;
 }
 
-integer stopAllAnimation(integer bool){
-    if(animPlayer==NULL_KEY) return FALSE;
-    playAnimationFlag=-1;
-    if(bool==TRUE){
-        curPlayingAnimName="";
-        curPlayingAnimParams="";
-        curPlayingAnimFileName="";
-    }
-    llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
-    return playAnimationFlag;
-}
+// integer stopAllAnimation(integer bool){
+//     if(animPlayer==NULL_KEY) return FALSE;
+//     playAnimationFlag=-1;
+//     if(bool==TRUE){
+//         curPlayingAnimName="";
+//         curPlayingAnimParams="";
+//         curPlayingAnimFileName="";
+//     }
+//     llRequestPermissions(animPlayer,PERMISSION_TRIGGER_ANIMATION);
+//     return playAnimationFlag;
+// }
 
 list animAdjustData=[]; // user, anim, pos
 integer animAdjustDataLength=3;
@@ -424,35 +442,35 @@ string readNotecardName="";
 string curNotecardName="";
 key readNotecardQuery=NULL_KEY;
 integer readNotecardLine=0;
-integer readNotecards(string name){
-    /*Clear Current Data*/
-    readNotecardLine=0;
-    curNotecardName=name;
-    readNotecardName=notecardHeader+name;
-    if (llGetInventoryType(readNotecardName) == INVENTORY_NOTECARD) {
-        llOwnerSay("Begin reading animation settings: "+name);
-        animConfigList=[];
-        readNotecardQuery=llGetNotecardLine(readNotecardName, readNotecardLine); // 通过给readNotecardQuery赋llGetNotecardLine的key，从而触发datasever事件
-        // 后续功能交给下方datasever处理
-        return TRUE;
-    }else{
-        llMessageLinked(LINK_SET, ANIM_MSG_NUM, "ANIM.LOAD.NOTECARD|"+name+"|"+(string)llGetListLength(animConfigList), NULL_KEY);
-        return FALSE;
-    }
-}
+// integer readNotecards(string name){
+//     /*Clear Current Data*/
+//     readNotecardLine=0;
+//     curNotecardName=name;
+//     readNotecardName=notecardHeader+name;
+//     if (llGetInventoryType(readNotecardName) == INVENTORY_NOTECARD) {
+//         llOwnerSay("Begin reading animation settings: "+name);
+//         animConfigList=[];
+//         readNotecardQuery=llGetNotecardLine(readNotecardName, readNotecardLine); // 通过给readNotecardQuery赋llGetNotecardLine的key，从而触发datasever事件
+//         // 后续功能交给下方datasever处理
+//         return TRUE;
+//     }else{
+//         llMessageLinked(LINK_SET, ANIM_MSG_NUM, "ANIM.LOAD.NOTECARD|"+name+"|"+(string)llGetListLength(animConfigList), NULL_KEY);
+//         return FALSE;
+//     }
+// }
 
-list getNotecardsList(){
-    list notecardList=[];
-    integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
-    integer i;
-    for (i=0; i<count; i++){
-        string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
-        if(llGetSubString(notecardName, 0, llStringLength(notecardHeader)-1)==notecardHeader){
-            notecardList+=[llGetSubString(notecardName, llStringLength(notecardHeader), -1)];
-        }
-    }
-    return notecardList;
-}
+// list getNotecardsList(){
+//     list notecardList=[];
+//     integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
+//     integer i;
+//     for (i=0; i<count; i++){
+//         string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
+//         if(llGetSubString(notecardName, 0, llStringLength(notecardHeader)-1)==notecardHeader){
+//             notecardList+=[llGetSubString(notecardName, llStringLength(notecardHeader), -1)];
+//         }
+//     }
+//     return notecardList;
+// }
 
 string animMenuText="Animation";
 string animMenuName="AnimationMenu";
@@ -480,7 +498,7 @@ showAnimMenu(string parent, key user){
         //     menuList+=["[Adjust]"];
         // }
         menuList+=animClassList;
-        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animMenuName+"|Animation Menu\nCurrent Playing: %1%%%;"+curPlayingAnimName+"|"+list2Data(menuList)+"|"+parent, user);
+        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animMenuName+"|Animation Menu\nCurrent Playing: %1%%%;"+curPlayingAnimName+"|"+llDumpList2String(menuList, ";")+"|"+parent, user);
     }
     // llMessageLinked(LINK_SET, MENU_MSG_NUM, list2Msg([
     //     "MENU.REG.OPEN",
@@ -519,7 +537,7 @@ showAnimSubMenu(string parent, string class, key user){
             }
         }
     }
-    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animSubMenuName+"|"+animSubDesc+"|"+list2Data(animCmdList)+"|"+parent, user);
+    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animSubMenuName+"|"+animSubDesc+"|"+llDumpList2String(animCmdList, ";")+"|"+parent, user);
 }
 
 string animAdjustMenuName="AnimationAdjustMenu";
@@ -532,7 +550,7 @@ showAdjustMenu(string parent, key user){
         "X-", "Y-", "Z-",
         animAdjustStep, "[Save]", "[Restore]"
     ];
-    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animAdjustMenuName+"|"+animAdjustDesc+"|"+list2Data(menuList)+"|"+parent, user);
+    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+animAdjustMenuName+"|"+animAdjustDesc+"|"+llDumpList2String(menuList, ";")+"|"+parent, user);
 }
 
 string animSensorMenuName="AnimationSensorMenu";
@@ -789,328 +807,351 @@ default{
             return;
         }
 
-        list bundleMsgList=strSplit(msg, "&&");
-        list resultList=[];
-        integer bundleMsgCount=llGetListLength(bundleMsgList);
-        integer mi;
-        for(mi=0; mi<bundleMsgCount; mi++){
-            string str=llList2String(bundleMsgList, mi);
-            list msgList=strSplit(str, "|");
-            string msgHeader=llList2String(msgList, 0);
-            list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
+        list msgList=llParseStringKeepNulls(msg, ["|"], [""]);
+        string msgHeader=llList2String(msgList, 0);
+        list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
 
-            string headerMain=llList2String(msgHeaderGroup, 0);
-            string headerSub=llList2String(msgHeaderGroup, 1);
-            string headerExt=llList2String(msgHeaderGroup, 2);
+        string headerMain=llList2String(msgHeaderGroup, 0);
+        string headerSub=llList2String(msgHeaderGroup, 1);
+        string headerExt=llList2String(msgHeaderGroup, 2);
 
-            string msgName=llList2String(msgList, 1);
-            string msgSub=llList2String(msgList, 2);
-            string msgExt=llList2String(msgList, 3);
-            string msgExt2=llList2String(msgList, 3);
+        string msgName=llList2String(msgList, 1);
+        string msgSub=llList2String(msgList, 2);
+        string msgExt=llList2String(msgList, 3);
+        string msgExt2=llList2String(msgList, 3);
 
-            if(headerMain=="ANIM" && headerSub!="EXEC"){
-                string result="";
+        if(headerMain=="ANIM" && headerSub!="EXEC"){
+            string result="";
 
-                if(headerSub=="SET"){
-                    if(headerExt==""){
-                        /*
-                        添加动画：ANIM.SET | AnimName | AnimParams | AnimClass | AutoPlay
-                        */
-                        result=(string)setAnimConfig(msgName, msgSub, msgExt, (integer)msgExt2);
-                        if((integer)msgExt2==TRUE){
-                            playAnimationByName(msgName);
-                        }
-                    }
-                    else if(headerExt=="AUTOHEIGHT"){
-                        /*
-                        添加Class：ANIM.SET.AUTOHEIGHT | 1
-                        */
-                        allowAutoAdjustHeight=(integer)msgName;
-                        result=(string)allowAutoAdjustHeight;
-                    }
-                    else if(headerExt=="ALLOWSTOP"){
-                        /*
-                        添加Class：ANIM.SET.AUTOHEIGHT | 1
-                        */
-                        allowStopAnim=(integer)msgName;
-                        result=(string)allowStopAnim;
-                    }
-                }
-
-                else if(headerSub=="GET"){
-                    if(headerExt==""){
-                        /*
-                        获取动画列表：ANIM.GET
-                        返回：
-                        ANIM.EXEC | ANIM.GET | AnimName1; AnimParams1; AnimClass1; AnimAutoPlay1; AnimName2; ...
-                        */
-                        result=llDumpList2String(animConfigList, "|");
-                    }
-                    else if(headerExt=="READY"){
-                        standalone=FALSE;
-                        llMessageLinked(LINK_THIS, ANIM_MSG_NUM, "ANIM.READY", NULL_KEY);
-                    }
-                    else if(headerExt=="PLAYING"){
-                        /*
-                        获取正在播放的动画：ANIM.GET.PLAYING
-                        返回：
-                        ANIM.EXEC | ANIM.GET.PLAYING | AnimName1
-                        */
-                        result=curPlayingAnimName;
-                    }
-                    else if(headerExt=="PLAYING.PARAMS"){
-                        /*
-                        获取正在播放的动画：ANIM.GET.PLAYING.PARAMS
-                        返回：
-                        ANIM.EXEC | ANIM.GET.PLAYING | AnimParams1
-                        */
-                        result=curPlayingAnimParams;
-                    }
-                    else if(headerExt=="PLAYING.FILE"){
-                        /*
-                        获取正在播放的动画：ANIM.GET.PLAYING.FILE
-                        返回：
-                        ANIM.EXEC | ANIM.GET.PLAYING | AnimFileName1
-                        */
-                        result=curPlayingAnimFileName;
-                    }
-                }
-
-                else if(headerSub=="LOAD"){
+            if(headerSub=="SET"){
+                if(headerExt==""){
                     /*
-                    读取记事卡
-                    ANIM.LOAD | file1
-                    回调：
-                    ANIM.EXEC | ANIM.LOAD | 1
-                    读取记事卡成功后的回调
-                    ANIM.LOAD.NOTECARD | file1 | 1
+                    添加动画：ANIM.SET | AnimName | AnimParams | AnimClass | AutoPlay
                     */
+                    result=(string)setAnimConfig(msgName, msgSub, msgExt, (integer)msgExt2);
+                    if((integer)msgExt2==TRUE){
+                        playAnimationByName(msgName);
+                    }
+                }
+                else if(headerExt=="AUTOHEIGHT"){
+                    /*
+                    添加Class：ANIM.SET.AUTOHEIGHT | 1
+                    */
+                    allowAutoAdjustHeight=(integer)msgName;
+                    result=(string)allowAutoAdjustHeight;
+                }
+                else if(headerExt=="ALLOWSTOP"){
+                    /*
+                    添加Class：ANIM.SET.AUTOHEIGHT | 1
+                    */
+                    allowStopAnim=(integer)msgName;
+                    result=(string)allowStopAnim;
+                }
+            }
+
+            else if(headerSub=="GET"){
+                if(headerExt==""){
+                    /*
+                    获取动画列表：ANIM.GET
+                    返回：
+                    ANIM.EXEC | ANIM.GET | AnimName1; AnimParams1; AnimClass1; AnimAutoPlay1; AnimName2; ...
+                    */
+                    result=llDumpList2String(animConfigList, "|");
+                }
+                else if(headerExt=="READY"){
                     standalone=FALSE;
-                    if(headerExt==""){
-                        result=(string)readNotecards(msgName);
-                    }
+                    llMessageLinked(LINK_THIS, ANIM_MSG_NUM, "ANIM.READY", NULL_KEY);
+                }
+                else if(headerExt=="PLAYING"){
                     /*
-                    读取Anim记事卡列表
-                    ANIM.LOAD.LIST
-                    回调：
-                    ANIM.EXEC | ANIM.LOAD.LIST | anim_1, anim_2, anim_3, ...
+                    获取正在播放的动画：ANIM.GET.PLAYING
+                    返回：
+                    ANIM.EXEC | ANIM.GET.PLAYING | AnimName1
                     */
-                    if(headerExt=="LIST"){
-                        result=(string)list2Data(getNotecardsList());
-                    }
+                    result=curPlayingAnimName;
                 }
-
-                else if(headerSub=="PLAY"){
-                    if(headerExt==""){
-                        /*
-                        播放动画：ANIM.PLAY | AnimName1
-                        */
-                        if(msgName==""){
-                            msgName=curPlayingAnimName;
-                        }
-                        if(user!=NULL_KEY){
-                            playAnimMultiPlayerId=user; // 此处需要传入多人动作的对方uuid，只有动画允许多人动画时才有效
-                        }
-                        result=(string)playAnimationByName(msgName);
-                    }
-                    else if(headerExt=="PARAMS"){
-                        /*
-                        按参数播放动画：ANIM.PLAY.PARAMS | AnimParams1
-                        */
-                        if(msgName==""){
-                            msgName=curPlayingAnimParams;
-                        }
-                        if(user!=NULL_KEY){
-                            playAnimMultiPlayerId=user; // 此处需要传入多人动作的对方uuid，只有动画允许多人动画时才有效
-                        }
-                        result=(string)playAnimationByParams(msgName, "");
-                    }
-                    else if(headerExt=="FILE"){
-                        /*
-                        直接播放动画文件：ANIM.PLAY.FILE | AnimFileName1
-                        */
-                        curPlayingAnimParams="";
-                        if(msgName==""){
-                            msgName=curPlayingAnimFileName;
-                        }
-                        result=(string)playAnimation(msgName, (integer)msgSub);
-                    }
-                }
-                /*
-                停止播放动画：ANIM.STOP | 1
-                */
-                else if(headerSub=="STOP"){
-                    if(user!=NULL_KEY){
-                        playAnimMultiPlayerId=user;
-                    }
-                    result=(string)stopAnimation((integer)msgName);
-                }
-                /*
-                停止播放所有动画：ANIM.STOPALL | 1
-                */
-                else if(headerSub=="STOPALL"){
-                    if(user!=NULL_KEY){
-                        playAnimMultiPlayerId=user;
-                    }
-                    result=(string)stopAllAnimation((integer)msgName);
-                }
-
-                else if(headerSub=="MENU"){
+                else if(headerExt=="PLAYING.PARAMS"){
                     /*
-                    显示菜单
-                    ANIM.MENU | 上级菜单名
+                    获取正在播放的动画：ANIM.GET.PLAYING.PARAMS
+                    返回：
+                    ANIM.EXEC | ANIM.GET.PLAYING | AnimParams1
                     */
-                    showAnimMenu(msgName, user);
+                    result=curPlayingAnimParams;
                 }
-
-                if(result!=""){
-                    resultList+=[headerMain+".EXEC|"+msgHeader+"|"+result];
+                else if(headerExt=="PLAYING.FILE"){
+                    /*
+                    获取正在播放的动画：ANIM.GET.PLAYING.FILE
+                    返回：
+                    ANIM.EXEC | ANIM.GET.PLAYING | AnimFileName1
+                    */
+                    result=curPlayingAnimFileName;
                 }
             }
 
-            else if(headerMain=="MENU" && headerSub=="ACTIVE"){
-                // 动画菜单入口
-                if(msgSub==animMenuText){
-                    showAnimMenu(msgName, user);
-                }
-                // 动画主菜单（Class菜单）
-                else if(msgName==animMenuName && msgSub!=""){ // MENU.ACTIVE | Class | Class1
-                    if(msgSub=="[STOP]"){
-                        stopAnimation(TRUE);
-                        showAnimMenu(animParentMenuName, user);
-                    }
-                    else if(msgSub=="[Adjust]"){
-                        animAdjustTemp=getAnimAdjust(curPlayingAnimParams, animPlayer); // 点Adjust时，给临时变量赋值
-                        if(animAdjustTemp==ZERO_VECTOR){
-                            animAdjustTemp=playAnimAdjust;
-                        }
-                        showAdjustMenu(animMenuName, user);
-                    }
-                    else{
-                        showAnimSubMenu(animMenuName, msgSub, user);
-                    }
-                }
-                // 动画子菜单（Sub菜单）
-                else if(msgName==animSubMenuName && msgSub!=""){ // MENU.ACTIVE | Class1 | [1]Anim1
-                    if(msgSub=="[STOP]"){
-                        stopAnimation(TRUE);
-                        showAnimSubMenu(animParentSubMenuName, curAnimSubMenu, user);
-                    }
-                    else if(msgSub=="[Adjust]"){
-                        animAdjustTemp=getAnimAdjust(curPlayingAnimParams, animPlayer); // 点Adjust时，给临时变量赋值
-                        if(animAdjustTemp==ZERO_VECTOR){
-                            animAdjustTemp=playAnimAdjust;
-                        }
-                        showAdjustMenu(animSubMenuName, user);
-                    }
-                    else{
-                        if(playAnimMultiPlayer==TRUE && playAnimationFlag>=TRUE){ // 多人正在播放动画时，不允许播放别的动画，必须先停止
-                            llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Playing multiplayer animation, must STOP first!", user);
-                            // stopAnimation(FALSE);
-                            return;
-                        }
-                        // 检测动画多人状态，如果为多人且操作者为自己，则显示多人目标菜单
-                        list animParamsData=getAnimationParamsByName(msgSub);
-                        if(user==animPlayer && llList2Integer(animParamsData, 4)==TRUE){
-                            animSensorPlayName=msgSub;
-                            animParentSensorMenuName=animSubMenuName;
-                            curMenuUser=user;
-                            llSensor("", NULL_KEY, AGENT, 96, PI);
-                            // 后续内容交给Sensor菜单处理
-                        }else{
-                            playAnimMultiPlayerId=user; // 将操作菜单的玩家id赋给多人id，方便后续申请权限使用
-                            if(allowMultiAnims==TRUE){
-                                integer curPlayingMultiIndex=llListFindList(multiAnimsPlaying, [msgSub]);
-                                if(~curPlayingMultiIndex){
-                                    integer curPlayingMultiBool=llList2Integer(multiAnimsPlaying, curPlayingMultiIndex+1);
-                                    multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [!curPlayingMultiBool], curPlayingMultiIndex+1, curPlayingMultiIndex+1);
-                                    playAnimationByName(msgSub);
-                                }
-                            }else{
-                                playAnimationByName(msgSub);
-                            }
-                            if(llList2Integer(animParamsData, 4)!=TRUE){ // 多人动画时，不reshow菜单，为申请权限对话框留出空间
-                                showAnimSubMenu(animParentSubMenuName, curAnimSubMenu, user);
-                            }
-                        }
+            else if(headerSub=="LOAD"){
+                /*
+                读取记事卡
+                ANIM.LOAD | file1
+                回调：
+                ANIM.EXEC | ANIM.LOAD | 1
+                读取记事卡成功后的回调
+                ANIM.LOAD.NOTECARD | file1 | 1
+                */
+                standalone=FALSE;
+                if(headerExt==""){
+                    // result=(string)readNotecards(msgName);
+                    readNotecardLine=0;
+                    curNotecardName=msgName;
+                    readNotecardName=notecardHeader+msgName;
+                    if (llGetInventoryType(readNotecardName) == INVENTORY_NOTECARD) {
+                        llOwnerSay("Begin reading animation settings: "+msgName);
+                        animConfigList=[];
+                        readNotecardQuery=llGetNotecardLine(readNotecardName, readNotecardLine); // 通过给readNotecardQuery赋llGetNotecardLine的key，从而触发datasever事件
+                        // 后续功能交给下方datasever处理
+                        result="1";
+                    }else{
+                        llMessageLinked(LINK_SET, ANIM_MSG_NUM, "ANIM.LOAD.NOTECARD|"+msgName+"|"+(string)llGetListLength(animConfigList), NULL_KEY);
+                        result="0";
                     }
                 }
-                else if(msgName==animSensorMenuName && msgSub!=""){
-                    list buList=llParseStringKeepNulls(msgSub,[". "],[""]);
-                    integer buIndex=llList2Integer(buList,0);
-                    key buUser=llList2Key(sensorUserList, ((integer)(buIndex-1)));
-                    if(buUser!=NULL_KEY){
-                        playAnimMultiPlayerId=buUser; // 将操作菜单的玩家id赋给多人id，方便后续申请权限使用
-                        playAnimationByName(animSensorPlayName);
+                /*
+                读取Anim记事卡列表
+                ANIM.LOAD.LIST
+                回调：
+                ANIM.EXEC | ANIM.LOAD.LIST | anim_1, anim_2, anim_3, ...
+                */
+                if(headerExt=="LIST"){
+                    // result=(string)llDumpList2String(getNotecardsList(), ";");
+                    list notecardList=[];
+                    integer count = llGetInventoryNumber(INVENTORY_NOTECARD);
+                    integer i;
+                    for (i=0; i<count; i++){
+                        string notecardName = llGetInventoryName(INVENTORY_NOTECARD, i);
+                        if(llGetSubString(notecardName, 0, llStringLength(notecardHeader)-1)==notecardHeader){
+                            notecardList+=[llGetSubString(notecardName, llStringLength(notecardHeader), -1)];
+                        }
                     }
-                }
-                // 动画定位菜单
-                else if(msgName==animAdjustMenuName && msgSub!=""){
-                    integer adjustFlag=-1;
-                    if(msgSub=="X+"){
-                        animAdjustTemp.x+=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="X-"){
-                        animAdjustTemp.x-=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="Y+"){
-                        animAdjustTemp.y+=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="Y-"){
-                        animAdjustTemp.y-=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="Z+"){
-                        animAdjustTemp.z+=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="Z-"){
-                        animAdjustTemp.z-=animAdjustStep;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="0.100000"){
-                        animAdjustStep=0.5;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="0.500000"){
-                        animAdjustStep=0.01;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="0.010000"){
-                        animAdjustStep=0.05;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="0.050000"){
-                        animAdjustStep=0.1;
-                        adjustFlag=0;
-                    }
-                    else if(msgSub=="[Save]"){
-                        setAnimAdjust(animAdjustTemp, curPlayingAnimParams, animPlayer);
-                        applyAnimAdjust(animAdjustTemp, animPlayer);
-                        animAdjustTemp=ZERO_VECTOR;
-                        adjustFlag=-1;
-                    }
-                    else if(msgSub=="[Restore]"){
-                        animAdjustTemp=ZERO_VECTOR;
-                        adjustFlag=0;
-                    }
-                    if(~adjustFlag){
-                        applyAnimAdjust(animAdjustTemp, animPlayer);
-                        showAdjustMenu(animParentAdjustMenuName, user);
-                    }
+                    result=(string)llDumpList2String(notecardList, ";");
                 }
             }
-            else if(headerMain=="MENU" && headerSub=="CLOSE"){
-                animAdjustTemp=ZERO_VECTOR;
+
+            else if(headerSub=="PLAY"){
+                if(headerExt==""){
+                    /*
+                    播放动画：ANIM.PLAY | AnimName1
+                    */
+                    if(msgName==""){
+                        msgName=curPlayingAnimName;
+                    }
+                    if(user!=NULL_KEY){
+                        playAnimMultiPlayerId=user; // 此处需要传入多人动作的对方uuid，只有动画允许多人动画时才有效
+                    }
+                    result=(string)playAnimationByName(msgName);
+                }
+                else if(headerExt=="PARAMS"){
+                    /*
+                    按参数播放动画：ANIM.PLAY.PARAMS | AnimParams1
+                    */
+                    if(msgName==""){
+                        msgName=curPlayingAnimParams;
+                    }
+                    if(user!=NULL_KEY){
+                        playAnimMultiPlayerId=user; // 此处需要传入多人动作的对方uuid，只有动画允许多人动画时才有效
+                    }
+                    result=(string)playAnimationByParams(msgName, "");
+                }
+                else if(headerExt=="FILE"){
+                    /*
+                    直接播放动画文件：ANIM.PLAY.FILE | AnimFileName1
+                    */
+                    curPlayingAnimParams="";
+                    if(msgName==""){
+                        msgName=curPlayingAnimFileName;
+                    }
+                    result=(string)playAnimation(msgName, (integer)msgSub);
+                }
+            }
+            /*
+            停止播放动画：ANIM.STOP | 1
+            */
+            else if(headerSub=="STOP"){
+                if(user!=NULL_KEY){
+                    playAnimMultiPlayerId=user;
+                }
+                result=(string)stopAnimation("", (integer)msgName);
+            }
+            /*
+            停止播放所有动画：ANIM.STOPALL | 1
+            */
+            else if(headerSub=="STOPALL"){
+                if(user!=NULL_KEY){
+                    playAnimMultiPlayerId=user;
+                }
+                result=(string)stopAnimation("all", (integer)msgName);
+            }
+            /*
+            获取内存占用信息
+            ANIM.MEMORY
+            ANIM.MEMORY.OUT
+            返回：
+            ANIM.EXEC | ANIM.MEMORY | 已用内存; 空闲内存; 可用内存
+            ANIM MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
+            else if(headerSub=="MENU"){
+                /*
+                显示菜单
+                ANIM.MENU | 上级菜单名
+                */
+                showAnimMenu(msgName, user);
+            }
+
+            if(result!=""){
+                llMessageLinked(LINK_SET, ANIM_MSG_NUM, headerMain+".EXEC|"+msgHeader+"|"+result, user); // 处理完成后的回调
             }
         }
-
-        if(llGetListLength(resultList)>0){
-            llMessageLinked(LINK_SET, ANIM_MSG_NUM, llDumpList2String(resultList, "&&"), user); // 处理完成后的回调
-            resultList=[];
+        else if(headerMain=="MENU" && headerSub=="ACTIVE"){
+            // 动画菜单入口
+            if(msgSub==animMenuText){
+                showAnimMenu(msgName, user);
+            }
+            // 动画主菜单（Class菜单）
+            else if(msgName==animMenuName && msgSub!=""){ // MENU.ACTIVE | Class | Class1
+                if(msgSub=="[STOP]"){
+                    stopAnimation("", TRUE);
+                    showAnimMenu(animParentMenuName, user);
+                }
+                else if(msgSub=="[Adjust]"){
+                    animAdjustTemp=getAnimAdjust(curPlayingAnimParams, animPlayer); // 点Adjust时，给临时变量赋值
+                    if(animAdjustTemp==ZERO_VECTOR){
+                        animAdjustTemp=playAnimAdjust;
+                    }
+                    showAdjustMenu(animMenuName, user);
+                }
+                else{
+                    showAnimSubMenu(animMenuName, msgSub, user);
+                }
+            }
+            // 动画子菜单（Sub菜单）
+            else if(msgName==animSubMenuName && msgSub!=""){ // MENU.ACTIVE | Class1 | [1]Anim1
+                if(msgSub=="[STOP]"){
+                    stopAnimation("", TRUE);
+                    showAnimSubMenu(animParentSubMenuName, curAnimSubMenu, user);
+                }
+                else if(msgSub=="[Adjust]"){
+                    animAdjustTemp=getAnimAdjust(curPlayingAnimParams, animPlayer); // 点Adjust时，给临时变量赋值
+                    if(animAdjustTemp==ZERO_VECTOR){
+                        animAdjustTemp=playAnimAdjust;
+                    }
+                    showAdjustMenu(animSubMenuName, user);
+                }
+                else{
+                    if(playAnimMultiPlayer==TRUE && playAnimationFlag>=TRUE){ // 多人正在播放动画时，不允许播放别的动画，必须先停止
+                        llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|Playing multiplayer animation, must STOP first!", user);
+                        // stopAnimation(FALSE);
+                        return;
+                    }
+                    // 检测动画多人状态，如果为多人且操作者为自己，则显示多人目标菜单
+                    list animParamsData=getAnimationParamsByName(msgSub);
+                    if(user==animPlayer && llList2Integer(animParamsData, 4)==TRUE){
+                        animSensorPlayName=msgSub;
+                        animParentSensorMenuName=animSubMenuName;
+                        curMenuUser=user;
+                        llSensor("", NULL_KEY, AGENT, 96, PI);
+                        // 后续内容交给Sensor菜单处理
+                    }else{
+                        playAnimMultiPlayerId=user; // 将操作菜单的玩家id赋给多人id，方便后续申请权限使用
+                        if(allowMultiAnims==TRUE){
+                            integer curPlayingMultiIndex=llListFindList(multiAnimsPlaying, [msgSub]);
+                            if(~curPlayingMultiIndex){
+                                integer curPlayingMultiBool=llList2Integer(multiAnimsPlaying, curPlayingMultiIndex+1);
+                                multiAnimsPlaying=llListReplaceList(multiAnimsPlaying, [!curPlayingMultiBool], curPlayingMultiIndex+1, curPlayingMultiIndex+1);
+                                playAnimationByName(msgSub);
+                            }
+                        }else{
+                            playAnimationByName(msgSub);
+                        }
+                        if(llList2Integer(animParamsData, 4)!=TRUE){ // 多人动画时，不reshow菜单，为申请权限对话框留出空间
+                            showAnimSubMenu(animParentSubMenuName, curAnimSubMenu, user);
+                        }
+                    }
+                }
+            }
+            else if(msgName==animSensorMenuName && msgSub!=""){
+                list buList=llParseStringKeepNulls(msgSub,[". "],[""]);
+                integer buIndex=llList2Integer(buList,0);
+                key buUser=llList2Key(sensorUserList, ((integer)(buIndex-1)));
+                if(buUser!=NULL_KEY){
+                    playAnimMultiPlayerId=buUser; // 将操作菜单的玩家id赋给多人id，方便后续申请权限使用
+                    playAnimationByName(animSensorPlayName);
+                }
+            }
+            // 动画定位菜单
+            else if(msgName==animAdjustMenuName && msgSub!=""){
+                integer adjustFlag=-1;
+                if(msgSub=="X+"){
+                    animAdjustTemp.x+=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="X-"){
+                    animAdjustTemp.x-=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="Y+"){
+                    animAdjustTemp.y+=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="Y-"){
+                    animAdjustTemp.y-=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="Z+"){
+                    animAdjustTemp.z+=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="Z-"){
+                    animAdjustTemp.z-=animAdjustStep;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="0.100000"){
+                    animAdjustStep=0.5;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="0.500000"){
+                    animAdjustStep=0.01;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="0.010000"){
+                    animAdjustStep=0.05;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="0.050000"){
+                    animAdjustStep=0.1;
+                    adjustFlag=0;
+                }
+                else if(msgSub=="[Save]"){
+                    setAnimAdjust(animAdjustTemp, curPlayingAnimParams, animPlayer);
+                    applyAnimAdjust(animAdjustTemp, animPlayer);
+                    animAdjustTemp=ZERO_VECTOR;
+                    adjustFlag=-1;
+                }
+                else if(msgSub=="[Restore]"){
+                    animAdjustTemp=ZERO_VECTOR;
+                    adjustFlag=0;
+                }
+                if(~adjustFlag){
+                    applyAnimAdjust(animAdjustTemp, animPlayer);
+                    showAdjustMenu(animParentAdjustMenuName, user);
+                }
+            }
+        }
+        else if(headerMain=="MENU" && headerSub=="CLOSE"){
+            animAdjustTemp=ZERO_VECTOR;
         }
         // llSleep(0.01);
         // llOwnerSay("Animation Memory Used: "+(string)llGetUsedMemory()+"/"+(string)(65536-llGetUsedMemory())+" Free: "+(string)llGetFreeMemory());

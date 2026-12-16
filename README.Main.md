@@ -106,6 +106,16 @@ MAIN.LOCK
 MAIN.LOCK | 1
 ```
 
+### 内存检测
+#### MAIN.MEMORY.OUT
+- 输出脚本内存状态。
+- 单位为字节数。
+```lsl
+MAIN.MEMORY.OUT
+// 输出：
+MAIN MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示菜单
 #### MAIN.MENU
 - 立即显示菜单。

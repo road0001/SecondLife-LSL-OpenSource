@@ -260,6 +260,21 @@ ACCESS.EXEC | ACCESS.LOAD | 1
 ACCESS.LOAD.NOTECARD | file1 | 1
 ```
 
+### 内存检测
+#### ACCESS.MEMORY
+#### ACCESS.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+ACCESS.MEMORY
+ACCESS.MEMORY.OUT
+// 回调：
+ACCESS.EXEC | ACCESS.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+ACCESS MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示Access菜单
 #### ACCESS.MENU
 - 立即显示Access菜单。

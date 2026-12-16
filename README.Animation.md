@@ -150,6 +150,21 @@ ANIM.EXEC | ANIM.LOAD | 1
 ANIM.LOAD.NOTECARD | file1 | 1
 ```
 
+### 内存检测
+#### ANIM.MEMORY
+#### ANIM.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+ANIM.MEMORY
+ANIM.MEMORY.OUT
+// 回调：
+ANIM.EXEC | ANIM.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+ANIM MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 显示动画菜单
 #### ANIM.MENU
 - 立即显示牵绳菜单。

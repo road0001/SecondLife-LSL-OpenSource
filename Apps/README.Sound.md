@@ -71,6 +71,21 @@ SOUND.WALK.RECOVER
 SOUND.EXEC | SOUND.WALK.RECOVER | 1
 ```
 
+### 内存检测
+#### SOUND.MEMORY
+#### SOUND.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+SOUND.MEMORY
+SOUND.MEMORY.OUT
+// 回调：
+SOUND.EXEC | SOUND.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+SOUND MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ### 打开声音菜单
 #### SOUND.MENU
 - 打开声音菜单

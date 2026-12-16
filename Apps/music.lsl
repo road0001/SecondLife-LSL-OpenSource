@@ -19,6 +19,9 @@ Author: JMRY
 Description: A music player.
 
 ***更新记录***
+- 1.0.3 20261216
+	- 加入内存检测功能。
+
 - 1.0.2 20261114
 	- 优化预加载逻辑，减少卡顿问题（使用preload脚本）。
 
@@ -511,10 +514,24 @@ default{
 					result=(string)musicVolume;
 				}
 			}
+			/*
+            获取内存占用信息
+            MUSIC.MEMORY
+            MUSIC.MEMORY.OUT
+            返回：
+            MUSIC.EXEC | MUSIC.MEMORY | 已用内存; 空闲内存; 可用内存
+            MUSIC MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+            */
+            else if(headerSub=="MEMORY"){
+                result=(string)llGetUsedMemory()+";"+(string)(65536-llGetUsedMemory())+";"+(string)llGetFreeMemory();
+                if(headerExt=="OUT"){
+                    llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% MEMORY USED: %2%/%3% FREE: %4%%%;"+headerMain+";"+result, user);
+                }
+            }
 			else if(headerSub=="MENU"){
 				/*
 				显示菜单
-				PUNISH.MENU | Parent
+				MUSIC.MENU | Parent
 				*/
 				showMenu(menuName,msg1,user);
 			}

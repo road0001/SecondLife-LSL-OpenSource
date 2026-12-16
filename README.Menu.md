@@ -216,6 +216,21 @@ MENU.OUT.TO | Your text here. | N | UUID // 使用llRegionSayTo发送到指定�
 MENU.OUT.REGION | Your text here. | N // 使用llRegionSay发送到全sim用户的频道N，频道可省略，默认为0
 ```
 
+### 内存检测
+#### MENU.MEMORY
+#### MENU.MEMORY.OUT
+- 获取脚本内存状态
+- 获取并输出脚本内存状态。
+- 单位为字节数。
+```lsl
+MENU.MEMORY
+MENU.MEMORY.OUT
+// 回调：
+MENU.EXEC | MENU.MEMORY | 已用内存; 空闲内存; 可用内存
+// 输出：
+MENU MEMORY USED: 已用内存/空闲内存 FREE: 可用内存
+```
+
 ## 菜单回调
 
 ### 菜单激活回调
