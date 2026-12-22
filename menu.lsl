@@ -4,6 +4,11 @@ Author: JMRY
 Description: A better menu management system, use link_message to operate menus.
 
 ***更新记录***
+- 1.4 20261222
+    - 加入新的语言反查机制。
+    - 优化内存占用。
+    - 修复语言文本中开关标识不生效的bug。
+
 - 1.3.2 20261216
     - 加入内存检测功能。
     - 修复菜单内容较多时，有可能崩溃的bug。
@@ -186,15 +191,15 @@ string trim(string t){
     return llStringTrim(t, STRING_TRIM);
 }
 
-list strSplit(string m, string sp){
-    list pl=llParseStringKeepNulls(m,[sp],[""]);
-    list temp=[];
-    integer i;
-    for(i=0; i<llGetListLength(pl); i++){
-        temp+=[trim(llList2String(pl, i))];
-    }
-    return temp;
-}
+// list strSplit(string m, string sp){
+//     list pl=llParseStringKeepNulls(m,[sp],[""]);
+//     list temp=[];
+//     integer i;
+//     for(i=0; i<llGetListLength(pl); i++){
+//         temp+=[trim(llList2String(pl, i))];
+//     }
+//     return temp;
+// }
 
 /*
 菜单多语言通用方法。
@@ -207,7 +212,7 @@ integer hasLanguage=FALSE;
 //     llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.INIT", llGetOwner()); // 得到语言系统初始化确认时，将hasLanguage置为TRUE。
 // }
 
-string lanLinkHeader="LAN_";
+// string lanLinkHeader="LAN_";
 string getLanguage(string k){
     if(!hasLanguage){
         return llReplaceSubString(k, "\\NL", "", 0);
@@ -216,7 +221,7 @@ string getLanguage(string k){
 		return llReplaceSubString(k, "\\NL", "", 0);
 	}
     k=llReplaceSubString(llReplaceSubString(k,"\\n","\n",0),"\n","\\n",0); // 替换换行符\n。将转义的\\n替换回去再替换
-    string curVal=llLinksetDataRead(lanLinkHeader+k);
+    string curVal=llLinksetDataRead("LAN_"+k);
     if(curVal){
         return llReplaceSubString(curVal,"\\n","\n",0);
     }else{
@@ -228,33 +233,43 @@ string getLanguageKey(string v){
     if(!hasLanguage){
         return v;
     }
-    integer curIndex=0;
-    integer pageLimit=50;
-    list lanKeyList;
-    while(TRUE){
-        lanKeyList=llLinksetDataListKeys(curIndex, pageLimit);
-        if(lanKeyList==[]){
-            return v;
+    integer curIndex;
+    if(llGetListLength(showMenuKeyVal)>0){
+        curIndex=llListFindList(showMenuKeyVal, ["_VAL_"+v]);
+        if(~curIndex){
+            return llList2String(showMenuKeyVal, curIndex-1);
         }
-        integer i;
-        for(i=0; i<llGetListLength(lanKeyList); i++){
-            string curKey=llList2String(lanKeyList, i);
-            if(llSubStringIndex(curKey, lanLinkHeader)==0){
-                string curVal=llLinksetDataRead(curKey);
-                if(curVal==v){
-                    return llReplaceSubString(curKey, lanLinkHeader, "", 0);
-                }
-            }
-        }
-        curIndex+=pageLimit;
     }
+    // else{
+    //     curIndex=0;
+    //     integer pageLimit=50;
+    //     list lanKeyList;
+    //     while(TRUE){
+    //         lanKeyList=llLinksetDataListKeys(curIndex, pageLimit);
+    //         if(lanKeyList==[]){
+    //             return v;
+    //         }
+    //         integer i;
+    //         for(i=0; i<llGetListLength(lanKeyList); i++){
+    //             string curKey=llList2String(lanKeyList, i);
+    //             if(llSubStringIndex(curKey, "LAN_")==0){
+    //                 string curVal=llLinksetDataRead(curKey);
+    //                 if(curVal==v){
+    //                     return llReplaceSubString(curKey, "LAN_", "", 0);
+    //                 }
+    //             }
+    //         }
+    //         curIndex+=pageLimit;
+    //     }
+    // }
     return v;
 }
 
 string getLanguageVar(string k){ // 拼接字符串方法，用于首尾拼接变量等内容。格式：Text text %1% %2%.%%var1;var2
     list ksp=llParseStringKeepNulls(k, ["%%;"], [""]); // ["Text text %1% %2%.", "var1;var2"]
     string text=getLanguage(trim(llList2String(ksp, 0)));
-    list var=strSplit(llList2String(ksp, 1), ";"); // ["var1", "var2"]
+    list var=llParseStringKeepNulls(llList2String(ksp, 1), [";"], [""]); // ["var1", "var2"]
+    // list var=strSplit(llList2String(ksp, 1), ";"); // ["var1", "var2"]
     integer i;
     for(i=0; i<llGetListLength(var); i++){
         integer vi=i+1;
@@ -264,13 +279,16 @@ string getLanguageVar(string k){ // 拼接字符串方法，用于首尾拼接�
     return text;
 }
 
-string defaultBoolStrList="◇|◆";
+// string defaultBoolStrList="◇|◆";
 list boolList;
 // string boolStrList=defaultBoolStrList;
 string getLanguageBool(string k){ // 拼接字符串方法之开关，根据传入字符串来判断开关并显示。格式：[0/1]BUTTON_NAME，返回：◇ 按钮名 / ◆ 按钮名
     //return getLanguageVar(k, LVPOS_BEFORE, llList2String(boolStrList,bool));
     // list boolList=msg2List(boolStrList);
-    boolList=strSplit(defaultBoolStrList, "|");
+    if(llGetListLength(boolList)<=0){
+        boolList=["◇", "◆"];
+        // boolList=strSplit("◇|◆", "|");
+    }
     integer bool=FALSE;
     if(~llSubStringIndex(k, "[1]")){
         bool=TRUE;
@@ -355,7 +373,8 @@ integer executeMenu(string mname, integer reset, key user){
             showMenuPage=reset; // 执行菜单时，重置页数
             setShowMenuPageList(mname, reset);
         }else{
-            showMenuPage=getShowMenuPageList(mname);
+            // showMenuPage=getShowMenuPageList(mname);
+            showMenuPage=llList2Integer(menuRegistList, findMenu(mname)+menuRegistLength-1);
             if(!~showMenuPage){
                 showMenuPage=1;
                 setShowMenuPageList(mname, showMenuPage);
@@ -380,14 +399,14 @@ integer setShowMenuPageList(string mname, integer mpage){
     }
 }
 
-integer getShowMenuPageList(string mname){
-    integer menuIndex=findMenu(mname);
-    if(~menuIndex){
-        return llList2Integer(menuRegistList, menuIndex+menuRegistLength-1);
-    }else{
-        return -1;
-    }
-}
+// integer getShowMenuPageList(string mname){
+//     integer menuIndex=findMenu(mname);
+//     if(~menuIndex){
+//         return llList2Integer(menuRegistList, menuIndex+menuRegistLength-1);
+//     }else{
+//         return -1;
+//     }
+// }
 
 // string getMenuButtonStr(string s){
 //     return llGetSubString(getLanguageBool(s), 0, 23);
@@ -402,6 +421,7 @@ integer menuChannel=-1;
 list pageBu=["←","→","BACK","CLOSE"]; // 上一页，下一页，返回，关闭的文本
 // string pageBuStr="←|→|BACK|CLOSE"; // 上一页，下一页，返回，关闭的文本
 list showMenuData=["", "", "", "", TRUE, NULL_KEY]; // showMenuName, showMenuText, showMenuListStr, showMenuParent, showMenuType, showMenuUser
+list showMenuKeyVal=[];
 integer showMenuPage=1;
 integer showMenu(string mname, string mtext, string mlist, string mparent, integer mtype, key user){
     showMenuData=[mname, mtext, mlist, mparent, mtype, user];
@@ -423,7 +443,8 @@ integer showMenu(string mname, string mtext, string mlist, string mparent, integ
         list menuItems=[];
         // 正常菜单，处理翻页情况
         if(mtype==1 || mtype==2){
-            list showMenuList=strSplit(mlist, ";");
+            list showMenuList=llParseStringKeepNulls(mlist, [";"], [""]);
+            // list showMenuList=strSplit(mlist, ";");
             // 计算总页数（向上取整）和偏移数（从0开始计算（0~8，9~17……）
             integer buttonsPerPage=9;
             integer totalPages=llCeil((float)llGetListLength(showMenuList) / (float)buttonsPerPage); // 向上取整，需要将数值转换成float再算
@@ -460,6 +481,12 @@ integer showMenu(string mname, string mtext, string mlist, string mparent, integ
                     next=" ";
                 }
             }
+
+            if(hasLanguage){
+                showMenuKeyVal=[prev, "_VAL_"+getLanguageBool(prev), back, "_VAL_"+getLanguageBool(back), next, "_VAL_"+getLanguageBool(next)];
+            }else{
+                showMenuKeyVal=[];
+            }
             
             integer i;
             for(i=0; i<buttonsPerPage; i++){
@@ -468,6 +495,9 @@ integer showMenu(string mname, string mtext, string mlist, string mparent, integ
                     // 普通菜单的处理
                     if(mtype==1){
                         menuItems+=curMenu;
+                        if(hasLanguage){
+                            showMenuKeyVal+=[llReplaceSubString(llReplaceSubString(curMenu, "[0]", "", 0), "[1]", "", 0), "_VAL_"+trim(getLanguageBool(curMenu))]; // 使用反查列表代替语言反查
+                        }
                     }
                     // 选项式菜单的处理
                     else if(mtype==2){
@@ -503,13 +533,15 @@ integer showMenu(string mname, string mtext, string mlist, string mparent, integ
         }
         // 简易菜单，只处理按钮的语言
         else if(mtype==3){
-            menuItems=strSplit(mlist, ";");
+            menuItems=llParseStringKeepNulls(mlist, [";"], [""]);
+            // menuItems=strSplit(mlist, ";");
             integer menuCount=llGetListLength(menuItems);
             if(menuCount==1 && llList2String(menuItems,0)==""){
                 menuItems=["OK"];
             }
             integer i;
             for(i=0; i<menuCount; i++){
+                showMenuKeyVal+=[llReplaceSubString(llReplaceSubString(llList2String(menuItems, i), "[0]", "", 0), "[1]", "", 0), "_VAL_"+getLanguageBool(llList2String(menuItems, i))];
                 menuItems=llListReplaceList(menuItems,[getLanguageBool(llList2String(menuItems, i))], i, i);
             }
         }
@@ -533,8 +565,10 @@ default{
             llResetScript();
         }
         if(change & CHANGED_INVENTORY){
-            hasLanguage=FALSE;
-            llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.INIT", llGetOwner()); // 得到语言系统初始化确认时，将hasLanguage置为TRUE。
+            llSleep(1);
+            llResetScript();
+            // hasLanguage=FALSE;
+            // llMessageLinked(LINK_SET, LAN_MSG_NUM, "LANGUAGE.INIT", llGetOwner()); // 得到语言系统初始化确认时，将hasLanguage置为TRUE。
         }
     }
 
@@ -553,30 +587,35 @@ default{
                 message=getLanguageKey(trim(message));
                 if(showMenuType==2 && !~llListFindList(pageBu, [message])){ // 选项菜单，无须反查语言，直接根据messageIndex查找菜单按钮文本并返回
                     integer messageIndex=(integer)message;
-                    list showMenuList=strSplit(llList2String(showMenuData,2), ";");
+                    list showMenuList=llParseStringKeepNulls(llList2String(showMenuData,2), [";"], [""]);
+                    // list showMenuList=strSplit(llList2String(showMenuData,2), ";");
                     message=llReplaceSubString(llReplaceSubString(llReplaceSubString(llList2String(showMenuList, messageIndex-1), "[0]", "", 0), "[1]", "", 0), "\\NL", "", 0);
                 }
             }else{
                 message=llStringTrim(message,STRING_TRIM); // trim会做一些别的事情，因此使用LL函数trim字符串
             }
+
             if (showMenuType>0 && message == llList2String(pageBu,0)){ // 上一页
                 showMenuPage--;
                 setShowMenuPageList(showMenuName,showMenuPage);
                 showMenu(showMenuName, llList2String(showMenuData,1), llList2String(showMenuData,2), llList2String(showMenuData,3), showMenuType, llList2Key(showMenuData,5));
                 // showMenu(showMenuName, showMenuText, showMenuListStr, showMenuParent, showMenuType, user);
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.PREV", user);
-            }else if (showMenuType>0 && message == llList2String(pageBu,1)){ // 下一页
+            }
+            else if (showMenuType>0 && message == llList2String(pageBu,1)){ // 下一页
                 showMenuPage++;
                 setShowMenuPageList(showMenuName,showMenuPage);
                 showMenu(showMenuName, llList2String(showMenuData,1), llList2String(showMenuData,2), llList2String(showMenuData,3), showMenuType, llList2Key(showMenuData,5));
                 // showMenu(showMenuName, showMenuText, showMenuListStr, showMenuParent, showMenuType, user);
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.NEXT", user);
-            }else if(showMenuType>0 && message == llList2String(pageBu,2)){ // 返回
+            }
+            else if(showMenuType>0 && message == llList2String(pageBu,2)){ // 返回
                 // removeMenu(showMenuName); // 返回上级菜单时，移除当前菜单
                 registMenu(showMenuName, "MENU.REMOVE", "", "", 0); // 返回上级菜单时，移除当前菜单
                 executeMenu(llList2String(showMenuData,3), FALSE, user);
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.BACK", user);
-            }else if(showMenuType>0 && message == llList2String(pageBu,3)){ // 关闭
+            }
+            else if(showMenuType>0 && message == llList2String(pageBu,3)){ // 关闭
                 showMenu("", "", "", "", TRUE, NULL_KEY);
                 menuRegistList=[]; // 关闭菜单时，清空菜单
                 llListenRemove(menuListenHandle);
@@ -614,7 +653,8 @@ default{
             return;
         }
 
-        list msgList=strSplit(msg, "|");
+        // list msgList=strSplit(msg, "|");
+        list msgList=llParseStringKeepNulls(msg, ["|"], [""]);
         string msgHeader=llList2String(msgList, 0);
         list msgHeaderGroup=llParseStringKeepNulls(msgHeader, ["."], [""]);
 
@@ -788,18 +828,22 @@ default{
                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.EXEC|"+msgHeader+"|"+result, user);
             }
         }
-        else if (msgHeader == "LANGUAGE.EXEC" && ~llSubStringIndex(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
-            hasLanguage=TRUE;
-        }
-        else if (msgHeader == "LANGUAGE.ACTIVE") { // 接收语言系统ACTIVE回调，并应用语言数据
-            // applyLanguage();
-            string switchStr=getLanguage("ButtonSwitch"); // 更改开关样式。格式：关|开
-            if(switchStr=="ButtonSwitch"){ // 如果返回的是buttonSwitch（即不存在此字段，则应用默认样式）
-                boolList=strSplit(defaultBoolStrList, "|");
-                // boolStrList=defaultBoolStrList;
-            }else{
-                boolList=strSplit(switchStr, "|");
-                // boolStrList=switchStr;
+        else if(menuCmd =="LANGUAGE"){
+            if (msgHeader == "LANGUAGE.EXEC" && ~llSubStringIndex(msg, "INIT")) { // 接收语言系统INIT回调，并启用语言功能
+                hasLanguage=TRUE;
+            }
+            if (~llSubStringIndex(msg, "INIT") || msgHeader == "LANGUAGE.ACTIVE") { // 接收语言系统ACTIVE回调，并应用语言数据
+                // applyLanguage();
+                string switchStr=getLanguage("ButtonSwitch"); // 更改开关样式。格式：关|开
+                if(switchStr!="ButtonSwitch"){ // 如果返回的是buttonSwitch（即不存在此字段，则应用默认样式）
+                    boolList=llParseStringKeepNulls(switchStr, ["|"], [""]);
+                    // boolList=strSplit(switchStr, "|");
+                    // boolStrList=switchStr;
+                }else{
+                    boolList=[];
+                    // boolList=strSplit(defaultBoolStrList, "|");
+                    // boolStrList=defaultBoolStrList;
+                }
             }
         }
         // llSleep(0.01);

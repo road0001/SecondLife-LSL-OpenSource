@@ -53,20 +53,6 @@ initConfig(){
 		"Rez","rez","Inventory",0,
 		"Share","share_sec","Inventory",0,
 
-        // Move
-        // Page 1
-        //[ALL]
-        "Run","alwaysrun?n?y,temprun","Move",0,
-		"Fly","fly","Move",0,
-
-		"Sit","sit","Move",0,
-		"Jump","jump","Move",0,
-		"Slow","rext_speed:0","Move",0,
-
-		"Move","_move,rext_move","Move",0,
-		"Turn","_turn,rext_turn","Move",0,
-		"MoveTurn","_move,_turn,rext_move,rext_turn","Move",0,
-
         // Chat
         // Page 1
         //[ALL]
@@ -85,6 +71,20 @@ initConfig(){
 		"StartIM","startim","Chat",0,
 		"SendIM","sendim_sec","Chat",0,
 		"RecvIM","recvim_sec","Chat",0,
+
+        // Move
+        // Page 1
+        //[ALL]
+        "Run","alwaysrun?n?y,temprun","Move",0,
+		"Fly","fly","Move",0,
+
+		"Sit","sit","Move",0,
+		"Jump","jump","Move",0,
+		"Slow","rext_speed:0","Move",0,
+
+		"Walk","_move,rext_move","Move",0,
+		"Turn","_turn,rext_turn","Move",0,
+		"MoveTurn","_move,_turn,rext_move,rext_turn","Move",0,
 
         // Location
         // Page 1
@@ -114,6 +114,10 @@ Author: JMRY
 Description: A better RLV management system, use link_message to operate RLV restraints.
 
 ***更新记录***
+- 2.0.29 20261223
+    - 调整RLV菜单的顺序。
+    - 优化内存占用。
+
 - 2.0.28 20261216
     - 加入RLV Sub接口。
     - 加入内存检测功能。
@@ -412,7 +416,7 @@ RLV指令为ALL时，执行所有记忆中的RLV限制
 RLV指令为HAS:开头的RLV指令时，判断组内全部RLV限制是否生效（格式：HAS:@rlv1=n,rlv2=add,...）
 _开头的RLV指令为互斥组标记，不执行。
 */
-string RLVExtHeader="rext_";
+// string RLVExtHeader="rext_";
 list executeRLVList=[];
 integer executeRLV(string rlv, integer bool){
     // rlv: @rlv=n/y    bool: isEnduring
@@ -486,7 +490,8 @@ integer executeRLV(string rlv, integer bool){
         llMessageLinked(LINK_SET, RLVEXT_MSG_NUM, "RLVEXT.RUN|clear", NULL_KEY);
         llMessageLinked(LINK_SET, RLV_MSG_NUM, "RLV.EXEC|RLV.CLEAR|1", NULL_KEY);
     }
-    if(llGetSubString(rlv, 1, llStringLength(RLVExtHeader)) == RLVExtHeader){ // @rext_move=n
+    // if(llGetSubString(rlv, 1, llStringLength(RLVExtHeader)) == RLVExtHeader){ // @rext_move=n
+    if(llSubStringIndex(rlv, "rext_")){ // @rext_move=n
         // Execute RLV Ext
         llMessageLinked(LINK_SET, RLVEXT_MSG_NUM, "RLVEXT.RUN|"+rlv, NULL_KEY);
     }

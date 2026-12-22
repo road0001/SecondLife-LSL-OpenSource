@@ -18,11 +18,11 @@ initConfig(){
     particleGlow       = 0.2;
     particleGlowEnd    = 0.2;
     particleTextureList= [
+        "None",    "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903", // None, TEXTURE_TRANSPARENT
         "Ribbon",  "cdb7025a-9283-17d9-8d20-cee010f36e90", // Ribbon
-        "Chain",   "4cde01ac-4279-2742-71e1-47ff81cc3529", // Chain
+        "Chain",   "4cde01ac-4279-2742-71e1-47ff81cc3529"  // Chain
         // "Leather", "8f4c3616-46a4-1ed6-37dc-9705b754b7f1", // Leather
         // "Rope",    "9a342cda-d62a-ae1f-fc32-a77a24a85d73", // Rope
-        "None",    "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903"  // None, TEXTURE_TRANSPARENT
     ];
     particleColorList  = [
         "White",      <1.0, 1.0, 1.0>, 
@@ -61,6 +61,9 @@ Author: JMRY
 Description: A better leash control system, use link_message to operate leashes.
 
 ***更新记录***
+- 1.2.1 20261223
+    - 优化牵绳样式菜单。
+
 - 1.2 20261216
     - 加入跟随、让渡、锚点的提示文本。
     - 加入内存检测功能。
@@ -691,6 +694,7 @@ showLeashMenu(string parent, key user){
     string unleashBu="-";
     string yankBu="-";
     string styleBu="-";
+    string colorBu="-";
     string configBu="-";
     string statusText="";
     if(user!=llGetOwner()){
@@ -709,6 +713,7 @@ showLeashMenu(string parent, key user){
     integer ownerIndex=llListFindList(llParseString2List(llLinksetDataRead("ACCESS_OWNER"), [";"], [""]), [(string)user]); // 从link_message接收的list被直接转化为了string的list而没转成key，因此要将key转成string再判断。
     if(~ownerIndex){
         styleBu="Style";
+        colorBu="Color";
         configBu="Config";
     }
 
@@ -719,7 +724,8 @@ showLeashMenu(string parent, key user){
     list leashMenuList=[
         grabBu,unleashBu,yankBu,
         "Follow","Anchor","Pass",
-        "Length",styleBu,configBu
+        "Length",styleBu,colorBu,
+        configBu
     ];
 
     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN|"+leashMenuName+"|"+leashMenuText+"|"+llDumpList2String(leashMenuList, ";")+"|"+parent, user);
@@ -785,8 +791,9 @@ showLeashSubMenu(string menuName, string parent, key user, integer reset){
             particleColorName;
 
         buttonList=[
-            "Bigger", "Smaller", "Glow",
-            "Heavier", "Lighter", "["+(string)(particleFullBright==TRUE)+"]Shine"
+            "Bigger",  "Heavier", "Glow+",
+            "Smaller", "Lighter", "Glow-",
+            "["+(string)(particleFullBright==TRUE)+"]Shine"
             // "["+(string)(particleMode=="Chain")+"]Chain", "["+(string)(particleMode=="Ribbon")+"]Ribbon", "["+(string)(particleMode=="None")+"]None"
         ];
         integer i;
@@ -794,6 +801,21 @@ showLeashSubMenu(string menuName, string parent, key user, integer reset){
             string curTexture=llList2String(particleTextureList, i);
             buttonList+="["+(string)(particleMode==curTexture)+"]T."+curTexture;
         }
+        // for(i=0; i<llGetListLength(particleColorList); i+=2){
+        //     string curColor=llList2String(particleColorList, i);
+        //     buttonList+="["+(string)(particleColorName==curColor)+"]"+curColor;
+        // }
+    }
+    else if(menuName=="Color"){
+        string particleColorName=getParticleColorName(particleColor);
+        menuText="Choose a style and color for leash.\nCurrent size: %1%\nCurrent weight: %2%\nCurrent glow: %3%\nCurrent shine: %b4%\nCurrent color: %5%%%;"+
+            (string)particleScale+";"+
+            (string)particleGravity+";"+
+            (string)particleGlow+";"+
+            (string)particleFullBright+";"+
+            particleColorName;
+        
+        integer i;
         for(i=0; i<llGetListLength(particleColorList); i+=2){
             string curColor=llList2String(particleColorList, i);
             buttonList+="["+(string)(particleColorName==curColor)+"]"+curColor;
@@ -1169,7 +1191,7 @@ default{
                     }
                     //后续功能交给sensor事件
                 }
-                else if(msgSub=="Length" || msgSub=="Style" || msgSub=="Config"){
+                else if(msgSub=="Length" || msgSub=="Style" || msgSub=="Color" || msgSub=="Config"){
                     showLeashSubMenu(msgSub, leashMenuName, user, TRUE);
                 }
                 if(menuActiveFlag!=-999){
@@ -1199,7 +1221,7 @@ default{
                                 llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% passes your leash to%2%.%%;"+commandUser+";"+targetUser, llGetOwner());
                             }
                             else if(leashSubMenuFlag=="Anchor"){
-                                llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% tied you to%2%.%%;"+commandUser+";"+targetUser, llGetOwner());
+                                llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.OUT.TO|%1% tied you to %2%.%%;"+commandUser+";"+targetUser, llGetOwner());
                             }
                             leashToTarget(buUser, TRUE);
                         }
@@ -1244,6 +1266,18 @@ default{
                             particleGlow=0;
                         }
                     }
+                    else if(msgSub=="Glow+"){
+                        particleGlow+=0.1;
+                        if(particleGlow>1.0){
+                            particleGlow=1.0;
+                        }
+                    }
+                    else if(msgSub=="Glow-"){
+                        particleGlow-=0.1;
+                        if(particleGlow<0.0){
+                            particleGlow=0.0;
+                        }
+                    }
                     else if(msgSub=="Shine"){
                         if(particleFullBright==TRUE){
                             particleFullBright=FALSE;
@@ -1255,9 +1289,16 @@ default{
                     else if(~llSubStringIndex(msgSub, "T.")){
                         particleMode=llGetSubString(msgSub, 2, -1);
                     }
-                    else{
-                        particleColor=getParticleColorVector(msgSub);
+                    // else{
+                    //     particleColor=getParticleColorVector(msgSub);
+                    // }
+                    if(leashParticleEnabled==TRUE){
+                        startParticles(leashTarget); // 更改配置后需要重新生成粒子效果，仅限有粒子的牵绳效果
                     }
+                    menuActiveFlag=3;
+                }
+                else if(leashSubMenuFlag=="Color"){
+                    particleColor=getParticleColorVector(msgSub);
                     if(leashParticleEnabled==TRUE){
                         startParticles(leashTarget); // 更改配置后需要重新生成粒子效果，仅限有粒子的牵绳效果
                     }

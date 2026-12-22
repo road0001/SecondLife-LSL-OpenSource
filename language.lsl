@@ -8,6 +8,9 @@ Author: JMRY
 Description: A better language management system, use link_message to operate languages.
 
 ***更新记录***
+- 1.0.15 20261223
+    - 优化菜单语言显示功能。
+
 - 1.0.14 20261216
     - 加入内存检测功能。
     - 优化内存占用。
@@ -281,7 +284,8 @@ string readLanguageNotecards(string lname, key user){
 string languageMenu="languageMenu";
 showLanguageMenu(string parent, key user){
     string menuName=languageMenu;
-    string menuText="Set menu language, current: %1%.%%;"+llGetSubString(readLanName, 4, -1);
+    // string menuText="Set menu language, current: %1%.%%;"+llGetSubString(readLanName, 4, -1);
+    string menuText="Set menu language, current: %1%.%%;"+llReplaceSubString(llLinksetDataRead("_CUR_LANGUAGE"), "LANGUAGE_", "", 0);
     list menuList=getLanguageNotecards();
     string menuParent=parent;
     llMessageLinked(LINK_SET, MENU_MSG_NUM, "MENU.REG.OPEN.RESET|"+menuName+"|"+menuText+"|"+list2Data(menuList)+"|"+menuParent, user);

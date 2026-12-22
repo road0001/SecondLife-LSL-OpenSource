@@ -45,7 +45,7 @@ Initialize successful! Version: %1%,初始化成功！版本：%1%,
 ,,
 // Leash菜单,,
 None,无,None
-T.None,⚪ 材质：无,⚪ None
+T.None,⬜ 材质：无,⬜ None
 Ribbon,丝带,
 T.Ribbon,🎀 材质：丝带,🎀 Ribbon
 Chain,锁链,
@@ -83,7 +83,8 @@ Leashed to:,牵引者：,
 Anchor,🪧 锚点,🪧 Anchor
 Pass,🤝 让渡,🤝 Pass
 Length,📏 长度,📏 Length
-Style,🎨 样式,🎨 Style
+Style,🗃 样式,🗃 Style
+Color,🎨 颜色,🎨 Color
 Config,🎚 配置,🎚 Config
 Select user to %1%.,选择玩家以%1%。,
 Select object to %1%.,选择物品以系到%1%。,
@@ -92,6 +93,8 @@ Choose a style and color for leash.\nCurrent size: %1%\nCurrent weight: %2%\nCur
 Bigger,🔅 更粗,🔅 Bigger
 Smaller,🔆 更细,🔆 Smaller
 Glow,☀ 发光,☀ Glow
+Glow+,☀ 发光加强,☀ Glow +
+Glow-,☀ 发光减弱,☀ Glow -
 Heavier,🏋 更重,🏋 Heavier
 Lighter,⛹ 更轻,⛹ Lighter
 Shine,✨ 光泽,✨ Shine
@@ -105,7 +108,7 @@ You,你,
 %1% commands you to follow %2%,%1% 命令你跟随 %2%,
 %1% commands you to stop follow.,%1% 命令你停止跟随。,
 %1% passes your leash to%2%.,%1% 将你的牵绳让渡给 %2% 。,
-%1% tied you to%2%.,%1% 将你的牵绳系到 %2% 。,
+%1% tied you to %2%.,%1% 将你的牵绳系到 %2% 。,
 You can't %1% yourself in Strict mode!,严格模式下，您不能%1%！,
 ,,
 // Access菜单,,
@@ -212,6 +215,7 @@ Fly,飞行,
 Sit,坐下,
 Jump,跳跃,
 Slow,减速,
+Walk,行走,
 Turn,转向,
 MoveTurn,移动&转向,
 Chat,💬 聊天,💬 Chat

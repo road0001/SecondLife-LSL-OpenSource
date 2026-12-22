@@ -6,7 +6,8 @@ initMain(){
         "star"
     ];
     presetList=[
-        "Attachment","jms_capture","",
+        "Collar","jms_capture","",
+        "Attachment","jms_capture","INVENTORY_ANIMATION;INVENTORY_OBJECT",
         "Furniture","jms_leash;jms_struggle",""
     ];// PresetName, DisableScript, DisableInvObj
     initScriptsList();
@@ -20,6 +21,9 @@ Author: JMRY
 Description: A script installer for restraint items.
 
 ***更新记录***
+- 1.0.1 20261218
+    - 加入预设通配符和物品类型以筛选。
+
 - 1.0 20261202
     - 完成主要功能。
 ***更新记录***
@@ -62,6 +66,39 @@ string progressBar(integer cur, integer total, integer real){
         }
     }
     return progress;
+}
+list invTypeMap=[
+    "INVENTORY_NONE",     INVENTORY_NONE,
+    "INVENTORY_ALL",      INVENTORY_ALL,
+    "INVENTORY_TEXTURE",  INVENTORY_TEXTURE,
+    "INVENTORY_SOUND",    INVENTORY_SOUND,
+    "INVENTORY_LANDMARK", INVENTORY_LANDMARK,
+    "INVENTORY_CLOTHING", INVENTORY_CLOTHING,
+    "INVENTORY_OBJECT",   INVENTORY_OBJECT,
+    "INVENTORY_NOTECARD", INVENTORY_NOTECARD,
+    "INVENTORY_SCRIPT",   INVENTORY_SCRIPT,
+    "INVENTORY_BODYPART", INVENTORY_BODYPART,
+    "INVENTORY_ANIMATION",INVENTORY_ANIMATION,
+    "INVENTORY_GESTURE",  INVENTORY_GESTURE,
+    "INVENTORY_SETTING",  INVENTORY_SETTING,
+    "INVENTORY_MATERIAL", INVENTORY_MATERIAL
+];
+integer getInvTypeInt(string invType){
+    integer i=llListFindList(invTypeMap, [invType]);
+    if(~i){
+        return llList2Integer(invTypeMap, i+1);
+    }else{
+        return -1;
+    }
+}
+
+string getInvTypeStr(integer invType){
+    integer i=llListFindList(invTypeMap, [invType]);
+    if(~i){
+        return llList2String(invTypeMap, i-1);
+    }else{
+        return "INVENTORY_NONE";
+    }
 }
 
 integer listenHandle;
@@ -133,7 +170,7 @@ setPresets(string preset, key user){
         for(i=0; i<llGetListLength(scriptsList); i+=2){
             string curScript=llList2String(scriptsList, i);
             integer si=llListFindList(disableScriptList, [curScript]);
-            if(~si){
+            if(~si || ~llListFindList(disableScriptList, ["*"])){
                 scriptsList=llListReplaceList(scriptsList, [FALSE], i+1, i+1);
             }else if(llList2Integer(scriptsList, i+1) == FALSE){
                 scriptsList=llListReplaceList(scriptsList, [TRUE], i+1, i+1);
@@ -142,8 +179,9 @@ setPresets(string preset, key user){
         // 处理禁用物品
         for(i=0; i<llGetListLength(invObjectList); i+=2){
             string curObject=llList2String(invObjectList, i);
+            string curObjectType=getInvTypeStr(llGetInventoryType(curObject));
             integer si=llListFindList(disableObjectList, [curObject]);
-            if(~si){
+            if(~si || ~llListFindList(disableObjectList, ["*"]) || ~llListFindList(disableObjectList, [curObjectType])){
                 invObjectList=llListReplaceList(invObjectList, [FALSE], i+1, i+1);
             }else if(llList2Integer(invObjectList, i+1) == FALSE){
                 invObjectList=llListReplaceList(invObjectList, [TRUE], i+1, i+1);
